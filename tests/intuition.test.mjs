@@ -21,7 +21,45 @@ function writeJsonl(file, rows) {
 }
 
 const iso = (sec) => new Date(Date.parse('2026-11-15T10:00:00Z') + sec * 1000).toISOString();
-const switchMsg = (from, to) => `<USER_REQUEST>\nhi\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nThe user changed setting \`Model Selection\` from ${from} to ${to}.\n</USER_SETTINGS_CHANGE>`;
+// Mirrors the real host block, including the fixed guidance the host appends after the switch.
+const HOST_SWITCH_TAIL = " No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.";
+const switchMsg = (from, to) => `<USER_REQUEST>\nhi\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nThe user changed setting \`Model Selection\` from ${from} to ${to}.${HOST_SWITCH_TAIL}\n</USER_SETTINGS_CHANGE>`;
+
+test('rollup keeps first selection (from None) and long host switches instead of reporting Unknown', () => {
+  const appData = mkdtempSync(join(tmpdir(), 'agy-rollup-none-'));
+  try {
+    const mk = (id, rows) => {
+      const logs = join(appData, 'brain', id, '.system_generated', 'logs');
+      mkdirSync(logs, { recursive: true });
+      writeJsonl(join(logs, 'transcript.jsonl'), rows);
+    };
+    const firstOnly = '55555555-5555-4555-8555-555555555555';
+    const switchedLater = '66666666-6666-4666-8666-666666666666';
+    mk(firstOnly, [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: iso(0), content: switchMsg('None', 'Gemini 4 Neon (Medium)') },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: iso(1), input_tokens: 1000, cache_read_tokens: 0, output_tokens: 100 },
+    ]);
+    mk(switchedLater, [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: iso(10), content: switchMsg('None', 'Gemini 4 Neon (Medium)') },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: iso(11), input_tokens: 1000, cache_read_tokens: 0, output_tokens: 100 },
+      { step_index: 2, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: iso(20), content: switchMsg('Gemini 4 Neon (Medium)', 'Claude Opus 5.5 (High)') },
+      { step_index: 3, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: iso(21), input_tokens: 500, cache_read_tokens: 1000, output_tokens: 50 },
+    ]);
+    const env = { ANTIGRAVITY_APP_DATA_DIR: appData, PLUGIN_DATA: join(appData, 'plugin_data', 'agy-context-monitor') };
+    clearTranscriptCaches();
+    const rollup = computeUsageRollup({ env, nowMs: Date.parse(iso(60)), withHeaders: false });
+    const byId = Object.fromEntries(rollup.conversations.map((c) => [c.conversationId, c]));
+    assert.equal(byId[firstOnly].model, 'Gemini 4 Neon (Medium)');
+    assert.equal(byId[firstOnly].modelInferred, false);
+    assert.equal(byId[switchedLater].model, 'Claude Opus 5.5 (High)');
+    const models = Object.fromEntries(rollup.byModel.map((m) => [m.model, m]));
+    assert.equal(models.Unknown, undefined);
+    assert.equal(models['Gemini 4 Neon (Medium)'].steps, 2);
+    assert.equal(models['Claude Opus 5.5 (High)'].steps, 1);
+  } finally {
+    rmSync(appData, { recursive: true, force: true });
+  }
+});
 
 test('hook model ids are prettified and internal worker ids are ignored', () => {
   assert.equal(prettifyModelId('claude-opus-5-5-high'), 'Claude Opus 5.5 (High)');

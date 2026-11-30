@@ -22,7 +22,7 @@ Unlike DOM-injection or internal Language Server RPC probing tools (`app.asar` p
 > - USD cost & prompt-cache savings are reference estimates based on public per-million-token API pricing tiers; account-level 5h/weekly quota bars are intentionally omitted because Antigravity does not expose a documented billing quota API.
 > - Full prompts and thinking text are read transiently while parsing local transcripts; they are not intentionally persisted in the derived cache or hook logs. Stored telemetry includes conversation IDs, model names, timestamps, usage counts and workspace folder basenames, which can still be sensitive.
 > - Conversation titles are **off by default**. Enabling “Conversation titles” in dashboard settings exposes the first 28 characters of the first user message to the authenticated dashboard. Titles remain in process memory and are not written to the usage cache.
-> - Model changes are parsed only from bounded `USER_SETTINGS_CHANGE` blocks outside `USER_REQUEST`, with recognized model-name formats. Unwrapped legacy prose and unknown custom display names are ignored; hook model IDs remain a fallback. Text-only transcript metadata is not cryptographic proof of which model ran.
+> - Model changes are parsed only from bounded (≤512 chars) `USER_SETTINGS_CHANGE` blocks outside `USER_REQUEST`, with recognized model-name formats (any short Gemini codename such as Hydrogen / Carbon / Argon / Neon, Claude, GPT and o-series). A first selection (`from None to X`) is recorded with no previous model. Unwrapped legacy prose and unknown custom display names are ignored; hook model IDs remain a fallback. Text-only transcript metadata is not cryptographic proof of which model ran.
 
 ## Security and access
 
@@ -93,3 +93,17 @@ npm run uninstall-plugin
 # Run standalone dashboard; open the complete token-bearing link printed in the terminal
 npm start
 ```
+
+## Changelog
+
+### 1.2.2
+- Fix: model-switch parsing dropped the first selection of every conversation (`from None to X`), so sessions without hook data showed as `Unknown`.
+- Fix: real host switch events (~260 chars including the host's fixed guidance) exceeded the 256-char bound and were ignored; the bound is now 512.
+- Fix: Gemini codenames outside the hard-coded list (e.g. `Gemini 4 Neon`) were rejected; any short alphabetic codename is now accepted in the bounded Gemini shape.
+- Tests: fixtures now use the exact host block format; new transcript→rollup regression test.
+
+### 1.2.1
+- Security: sidecar token required on GET and POST APIs (fail closed); standalone per-start token with Host/Origin/Fetch-Metadata checks.
+- Security: private plugin data directory (0700/0600) with ownership marker and symlink guards; safe `--purge-data`.
+- Privacy: conversation titles are opt-in.
+- Model-switch telemetry restricted to host `USER_SETTINGS_CHANGE` blocks outside `USER_REQUEST`.

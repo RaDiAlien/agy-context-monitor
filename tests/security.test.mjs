@@ -172,6 +172,38 @@ test('model-switch metadata excludes plain user prose, quoted blocks, malformed 
   });
 });
 
+// Exact wording emitted by the Antigravity host (Nov 2026), including its fixed trailing guidance.
+const HOST_SWITCH_TAIL = " No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.";
+const hostSwitch = (from, to) => '<USER_REQUEST>\nhello\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-11-30T21:48:40+08:00.\n</ADDITIONAL_METADATA>\n'
+  + `<USER_SETTINGS_CHANGE>\nThe user changed setting \`Model Selection\` from ${from} to ${to}.${HOST_SWITCH_TAIL}\n</USER_SETTINGS_CHANGE>`;
+
+test('real host model-switch blocks: first selection, long names and new Gemini codenames (v1.2.2 regression)', () => {
+  // First selection of a conversation: `from None to X` must not be dropped.
+  assert.deepEqual(extractModelTransition(hostSwitch('None', 'Gemini 4 Neon (Medium)')),
+    { fromModel: null, toModel: 'Gemini 4 Neon (Medium)' });
+  assert.deepEqual(extractModelTransition(hostSwitch('Auto', 'Claude Opus 5.5 (High)')),
+    { fromModel: null, toModel: 'Claude Opus 5.5 (High)' });
+  // Real switches exceed 256 chars once the host guidance is appended.
+  const long = hostSwitch('Gemini 4 Neon (Medium)', 'Claude Opus 5.5 (High)');
+  assert.ok(long.length > 256);
+  assert.deepEqual(extractModelTransition(long),
+    { fromModel: 'Gemini 4 Neon (Medium)', toModel: 'Claude Opus 5.5 (High)' });
+  assert.deepEqual(extractModelTransition(hostSwitch('Gemini 4 Argon (High)', 'Gemini 4 Hydrogen (XHigh)')),
+    { fromModel: 'Gemini 4 Argon (High)', toModel: 'Gemini 4 Hydrogen (XHigh)' });
+  // Codenames not known at release time are still accepted in the bounded Gemini shape.
+  for (const name of ['Gemini 4 Neon (XHigh)', 'Gemini 5 Helium (Low)', 'Gemini 3.8 Flash (High)', 'Gemini 3.1 Pro (High)', 'Claude Sonnet 5.5 (Low)', 'Claude Opus 4.6 (Thinking)']) {
+    assert.equal(extractModelTransition(hostSwitch('None', name))?.toModel, name);
+  }
+  // Hardening still holds for the new paths.
+  assert.equal(extractModelTransition(hostSwitch('None', SECRET)), null);
+  assert.equal(extractModelTransition(hostSwitch('None', '(.+?)')), null);
+  assert.equal(extractModelTransition(hostSwitch('bad/name', 'Gemini 4 Neon (High)')), null);
+  assert.equal(extractModelTransition(hostSwitch('None', `Gemini ${'x'.repeat(40)}`)), null);
+  assert.equal(extractModelTransition(`<USER_REQUEST>quoted:\n${hostSwitch('None', 'Gemini 4 Neon (High)').split('</ADDITIONAL_METADATA>\n')[1]}\n</USER_REQUEST>`), null);
+  const oversized = hostSwitch('None', 'Gemini 4 Neon (High)').replace(HOST_SWITCH_TAIL, HOST_SWITCH_TAIL.repeat(4));
+  assert.equal(extractModelTransition(oversized), null);
+});
+
 test('standalone preload keeps the token out of requests URLs, survives reload and blocks forwarding it off-origin', async () => {
   await withServer(async ({ base, started }) => {
     const js = await (await fetch(base + '/preload.js')).text();

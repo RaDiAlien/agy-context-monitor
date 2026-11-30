@@ -149,7 +149,13 @@ const MODEL_CAPACITY_RULES = [
 
 const MODEL_SWITCH_FROM_TO_RE = /changed setting `Model Selection`\s+from\s+(.+?)\s+to\s+([^\r\n`<]+?)(?:\.(?=\s|$|<)|\s*(?=<|$))/i;
 const MODEL_SWITCH_TO_RE = /changed setting `Model Selection`(?: from .+? to| to)\s+([^\r\n`<]+?)(?:\.(?=\s|$|<)|\s*(?=<|$))/i;
-const MODEL_DISPLAY_RE = /^(?:Orchestrator \((?:Carbon|Argon)\)|Gemini(?:[ -](?:\d+(?:\.\d+)?|Hydrogen|Carbon|Argon|Pro|Flash|Lite|Orchestrator)){1,4}|Claude(?:[ -](?:\d+(?:\.\d+)?|Opus|Sonnet|Haiku)){1,3}|GPT(?:[ -](?:\d+(?:\.\d+)?|OSS|120B|mini|nano)){1,4}|o(?:1|3|4)(?:-mini)?)(?: \[(?:1M|2M)\])?(?: \((?:XHigh|High|Medium|Low|Thinking|Default)\))?$/i;
+// Gemini codenames rotate (Hydrogen, Carbon, Argon, Neon, ...), so accept any short alphabetic
+// word after `Gemini` instead of a closed list; the overall shape stays bounded.
+const MODEL_DISPLAY_RE = /^(?:Orchestrator \((?:[A-Za-z]{2,16})\)|Gemini(?:[ -](?:\d+(?:\.\d+)?|[A-Za-z]{2,16})){1,4}|Claude(?:[ -](?:\d+(?:\.\d+)?|Opus|Sonnet|Haiku)){1,3}|GPT(?:[ -](?:\d+(?:\.\d+)?|OSS|120B|mini|nano)){1,4}|o(?:1|3|4)(?:-mini)?)(?: \[(?:1M|2M)\])?(?: \((?:XHigh|High|Medium|Low|Minimal|Max|Thinking|Default)\))?$/i;
+// `from None to X` is the first selection in a conversation: there is no previous model.
+const NO_PREVIOUS_MODEL_RE = /^(?:none|auto|unknown|default)$/i;
+// The host appends ~200 chars of fixed guidance to each switch event; leave room for long names.
+const MAX_SETTINGS_EVENT_CHARS = 512;
 
 function sanitizeExtractedModel(raw) {
   if (typeof raw !== 'string') return null;
@@ -183,12 +189,14 @@ export function extractModelTransition(text) {
   const blocks = withoutRequest.matchAll(/(?:^|\n)\s*<USER_SETTINGS_CHANGE>([\s\S]*?)<\/USER_SETTINGS_CHANGE>\s*(?=\n|$)/g);
   for (const block of blocks) {
     const event = block[1].trim();
-    if (event.length > 256 || !/^The user changed setting `Model Selection` /i.test(event)) continue;
+    if (event.length > MAX_SETTINGS_EVENT_CHARS || !/^The user changed setting `Model Selection` /i.test(event)) continue;
     const fromTo = MODEL_SWITCH_FROM_TO_RE.exec(event);
     if (fromTo) {
-      const fromModel = sanitizeExtractedModel(fromTo[1]);
+      const rawFrom = fromTo[1].trim();
+      const noPrevious = NO_PREVIOUS_MODEL_RE.test(rawFrom);
+      const fromModel = noPrevious ? null : sanitizeExtractedModel(rawFrom);
       const toModel = sanitizeExtractedModel(fromTo[2]);
-      if (fromModel && toModel) return { fromModel, toModel };
+      if (toModel && (fromModel || noPrevious)) return { fromModel, toModel };
       continue;
     }
     const toOnly = MODEL_SWITCH_TO_RE.exec(event);
