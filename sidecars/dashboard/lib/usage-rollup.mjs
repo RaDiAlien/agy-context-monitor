@@ -5,7 +5,9 @@ import {
   estimateTokenCost,
   inferModelAtTime,
   isInternalWorkerModel,
+  isValidPresetId,
   prettifyModelId,
+  resolveContextCapacity,
   resolveModelKey,
   resolveSubagentModelAlias,
 } from './models.mjs';
@@ -19,11 +21,14 @@ import {
 import { readConversationHeader, readConversationTranscript, readHookTimings } from './transcript.mjs';
 import { writePrivateJson } from './storage.mjs';
 
-const CACHE_VERSION = 6;
+const CACHE_VERSION = 7;
 export const AGENT_MODEL_LABEL = '__agents__';
 export const UNKNOWN_MODEL_LABEL = 'Unknown';
 const UTC8_OFFSET_MS = 8 * 3600 * 1000;
 const DAYS_WINDOW = 30;
+const HEATMAP_DAYS = 26 * 7;
+export const VALID_RANGE_DAYS = Object.freeze([1, 7, 14, 30, 90]);
+const MAX_RANGE_SESSIONS = 100;
 
 function roundUsd(value) {
   return Number((Number(value) || 0).toFixed(4));
@@ -35,6 +40,12 @@ function roundUsd(value) {
 export function toUtc8DateKey(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return null;
   return new Date(ms + UTC8_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** UTC+8 `YYYY-MM-DDTHH` hour key. */
+export function toUtc8HourKey(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  return new Date(ms + UTC8_OFFSET_MS).toISOString().slice(0, 13);
 }
 
 function createEmptyBucket() {
@@ -69,6 +80,8 @@ function summarizeTranscriptForCache(parsed, surface = 'desktop') {
   const dailyBuckets = Object.create(null);
   const dailyModelBuckets = Object.create(null);
   const modelBuckets = Object.create(null);
+  const hourlyBuckets = Object.create(null);
+  const peakFootprintByModelKey = Object.create(null);
   let latestContextUsed = 0;
   let lastModel = null;
   let updatedAtMs = parsed.mtimeMs || 0;
@@ -101,6 +114,20 @@ function summarizeTranscriptForCache(parsed, surface = 'desktop') {
     const modelLabel = cleanModelName(step.inferredModel) ?? UNKNOWN_MODEL_LABEL;
     if (modelLabel !== UNKNOWN_MODEL_LABEL) {
       lastModel = modelLabel;
+      // Largest context this model family reached here (a lower bound for the host window).
+      const peakKey = resolveModelKey(modelLabel);
+      if (peakKey !== 'unknown' && stepFootprint > (peakFootprintByModelKey[peakKey] || 0)) {
+        peakFootprintByModelKey[peakKey] = stepFootprint;
+      }
+    }
+
+    const hourKey = toUtc8HourKey(step.createdAtMs);
+    if (hourKey) {
+      const hour = hourlyBuckets[hourKey] ?? (hourlyBuckets[hourKey] = createEmptyBucket());
+      hour.inputTokens += step.inputTokens;
+      hour.cacheReadTokens += step.cacheReadTokens;
+      hour.outputTokens += step.outputTokens;
+      hour.steps += 1;
     }
 
     totalInput += step.inputTokens;
@@ -168,6 +195,8 @@ function summarizeTranscriptForCache(parsed, surface = 'desktop') {
     dailyBuckets,
     dailyModelBuckets,
     modelBuckets,
+    hourlyBuckets,
+    peakFootprintByModelKey,
     checkpointPeaksByModel,
     autoCompactions,
     manualCompactions,
@@ -244,6 +273,8 @@ export function computeUsageRollup({
   nowMs = Date.now(),
   persistCache = true,
   withHeaders = false,
+  rangeDays = null,
+  capacityOverrides = null,
 } = {}) {
   const roots = resolveAllAppDataRoots(env);
   const cachePath = resolveUsageCachePath(env);
@@ -346,6 +377,7 @@ export function computeUsageRollup({
   const modelMap = new Map();
   const surfaceMap = new Map();
   const learnedCompactionByModelKey = Object.create(null);
+  const learnedFloorByModelKey = Object.create(null);
   const latestEntry = modelTimeline[modelTimeline.length - 1];
   const latestGlobalModel = latestEntry?.toModel ?? null;
 
@@ -541,6 +573,10 @@ export function computeUsageRollup({
       if (modelKey === 'unknown' || !Number.isFinite(peakTokens) || peakTokens < 64_000) continue;
       learnedCompactionByModelKey[modelKey] = Math.max(learnedCompactionByModelKey[modelKey] || 0, peakTokens);
     }
+    for (const [modelKey, peakTokens] of Object.entries(summary.peakFootprintByModelKey || {})) {
+      if (modelKey === 'unknown' || !Number.isFinite(peakTokens) || peakTokens < 64_000) continue;
+      learnedFloorByModelKey[modelKey] = Math.max(learnedFloorByModelKey[modelKey] || 0, peakTokens);
+    }
 
     grandInput += summary.inputTokens;
     grandCacheRead += summary.cacheReadTokens;
@@ -664,6 +700,21 @@ export function computeUsageRollup({
 
     delete conv._rawCostUsd;
     delete conv._rawFullCostUsd;
+
+    // Context fill against the effective window (same calibration as the live view).
+    const convKey = resolveModelKey(conv.model);
+    const overridePreset = capacityOverrides && isValidPresetId(capacityOverrides[convKey])
+      ? capacityOverrides[convKey]
+      : 'auto';
+    const cap = resolveContextCapacity(conv.model === AGENT_MODEL_LABEL ? null : conv.model, overridePreset, {
+      observedCompactionTokens: learnedCompactionByModelKey[convKey] ?? null,
+      observedFloorTokens: learnedFloorByModelKey[convKey] ?? null,
+      currentUsedTokens: conv.contextUsedTokens,
+    });
+    conv.capacityTokens = cap.capacityTokens;
+    conv.contextPercent = cap.capacityTokens > 0
+      ? Number(Math.min(100, (conv.contextUsedTokens / cap.capacityTokens) * 100).toFixed(1))
+      : 0;
   }
 
   const daily = dateWindow.map((d) => {
@@ -741,8 +792,14 @@ export function computeUsageRollup({
     ? Number(((grandSavedUsd / grandFullCostUsd) * 100).toFixed(1))
     : 0;
 
+  const ranged = VALID_RANGE_DAYS.includes(rangeDays)
+    ? computeRangeRollup({ conversations, files: cache.files, rangeDays, nowMs })
+    : null;
+  const heatmap = ranged ? computeHeatmap({ conversations, files: cache.files, nowMs }) : null;
+
   return {
     timezone: 'UTC+8',
+    ...(ranged ? { range: ranged, heatmap } : {}),
     conversations,
     subagentsByRoot,
     daily,
@@ -777,8 +834,175 @@ export function computeUsageRollup({
     },
     calibration: {
       learnedCompactionByModelKey,
+      learnedFloorByModelKey,
       latestGlobalModel,
       modelTimeline,
     },
   };
+}
+
+function addBucket(target, bucket) {
+  target.inputTokens += bucket.inputTokens || 0;
+  target.cacheReadTokens += bucket.cacheReadTokens || 0;
+  target.outputTokens += bucket.outputTokens || 0;
+  target.steps += bucket.steps || 0;
+}
+
+function finalizeUsage(entry) {
+  const prompt = entry.inputTokens + entry.cacheReadTokens;
+  const saved = Math.max(0, entry.fullCostWithoutCacheUsd - entry.estimatedCostUsd);
+  const { fullCostWithoutCacheUsd, ...rest } = entry;
+  return {
+    ...rest,
+    freshTokens: entry.inputTokens + entry.outputTokens,
+    totalTokens: prompt + entry.outputTokens,
+    cacheHitRate: prompt > 0 ? Number(((entry.cacheReadTokens / prompt) * 100).toFixed(1)) : 0,
+    estimatedCostUsd: roundUsd(entry.estimatedCostUsd),
+    cacheSavedUsd: roundUsd(saved),
+  };
+}
+
+function emptyUsage(extra = {}) {
+  return { ...extra, ...createEmptyBucket(), estimatedCostUsd: 0, fullCostWithoutCacheUsd: 0 };
+}
+
+/**
+ * Usage restricted to the last `rangeDays` UTC+8 days (hourly series for `1`), with model,
+ * workspace, surface and session rankings for that window.
+ */
+function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
+  const dates = buildLastNDates(rangeDays, nowMs);
+  const dateSet = new Set(dates);
+  const hourly = rangeDays === 1;
+  const todayKey = dates[dates.length - 1];
+  const seriesKeys = hourly
+    ? Array.from({ length: 24 }, (_, h) => `${todayKey}T${String(h).padStart(2, '0')}`)
+    : dates;
+  const series = new Map(seriesKeys.map((key) => [key, emptyUsage({ key })]));
+  const models = new Map();
+  const workspaces = new Map();
+  const surfaces = new Map();
+  const sessions = [];
+  const totals = emptyUsage({ conversations: 0, userConversations: 0 });
+  const activeDates = new Set();
+
+  for (const conv of conversations) {
+    const summary = files[conv.conversationId];
+    if (!summary) continue;
+    const usage = emptyUsage();
+
+    for (const [dateKey, byModel] of Object.entries(summary.dailyModelBuckets || {})) {
+      if (!dateSet.has(dateKey)) continue;
+      for (const [rawModel, bucket] of Object.entries(byModel)) {
+        const modelName = rawModel === UNKNOWN_MODEL_LABEL ? conv.model : rawModel;
+        const cost = estimateTokenCost(modelName, {
+          uncachedInputTokens: bucket.inputTokens,
+          cacheReadTokens: bucket.cacheReadTokens,
+          outputTokens: bucket.outputTokens,
+        });
+        const modelEntry = models.get(modelName) ?? emptyUsage({ model: modelName, agentSteps: 0 });
+        addBucket(modelEntry, bucket);
+        modelEntry.estimatedCostUsd += cost.estimatedCostUsd;
+        modelEntry.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
+        if (conv.kind === 'agent') modelEntry.agentSteps += bucket.steps || 0;
+        models.set(modelName, modelEntry);
+
+        addBucket(usage, bucket);
+        usage.estimatedCostUsd += cost.estimatedCostUsd;
+        usage.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
+
+        if (!hourly) {
+          const day = series.get(dateKey);
+          addBucket(day, bucket);
+          day.estimatedCostUsd += cost.estimatedCostUsd;
+          day.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
+        }
+        if ((bucket.steps || 0) > 0) activeDates.add(dateKey);
+      }
+    }
+    if (hourly) {
+      for (const [hourKey, bucket] of Object.entries(summary.hourlyBuckets || {})) {
+        const slot = series.get(hourKey);
+        if (!slot) continue;
+        const cost = estimateTokenCost(conv.model, {
+          uncachedInputTokens: bucket.inputTokens,
+          cacheReadTokens: bucket.cacheReadTokens,
+          outputTokens: bucket.outputTokens,
+        });
+        addBucket(slot, bucket);
+        slot.estimatedCostUsd += cost.estimatedCostUsd;
+        slot.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
+      }
+    }
+    if (usage.steps === 0) continue;
+
+    totals.conversations += 1;
+    if (conv.kind === 'user') totals.userConversations += 1;
+    addBucket(totals, usage);
+    totals.estimatedCostUsd += usage.estimatedCostUsd;
+    totals.fullCostWithoutCacheUsd += usage.fullCostWithoutCacheUsd;
+
+    if (conv.workspace) {
+      const ws = workspaces.get(conv.workspace) ?? emptyUsage({ workspace: conv.workspace, conversations: 0 });
+      addBucket(ws, usage);
+      ws.conversations += 1;
+      ws.estimatedCostUsd += usage.estimatedCostUsd;
+      ws.fullCostWithoutCacheUsd += usage.fullCostWithoutCacheUsd;
+      workspaces.set(conv.workspace, ws);
+    }
+    const surfaceKey = conv.surface || 'desktop';
+    const surf = surfaces.get(surfaceKey) ?? emptyUsage({ surface: surfaceKey, conversations: 0 });
+    addBucket(surf, usage);
+    surf.conversations += 1;
+    surf.estimatedCostUsd += usage.estimatedCostUsd;
+    surf.fullCostWithoutCacheUsd += usage.fullCostWithoutCacheUsd;
+    surfaces.set(surfaceKey, surf);
+
+    sessions.push(finalizeUsage({
+      ...usage,
+      conversationId: conv.conversationId,
+      kind: conv.kind,
+      title: conv.title ?? null,
+      rootConversationId: conv.rootConversationId ?? null,
+      model: conv.model,
+      workspace: conv.workspace ?? null,
+      surface: surfaceKey,
+      updatedAtMs: conv.updatedAtMs,
+    }));
+  }
+
+  const byFresh = (a, b) => b.freshTokens - a.freshTokens;
+  const totalsOut = finalizeUsage(totals);
+  totalsOut.activeDays = activeDates.size;
+  totalsOut.cacheSavedPercent = totals.fullCostWithoutCacheUsd > 0
+    ? Number(((Math.max(0, totals.fullCostWithoutCacheUsd - totals.estimatedCostUsd) / totals.fullCostWithoutCacheUsd) * 100).toFixed(1))
+    : 0;
+
+  return {
+    days: rangeDays,
+    granularity: hourly ? 'hour' : 'day',
+    series: [...series.values()].map(finalizeUsage),
+    totals: totalsOut,
+    byModel: [...models.values()].map(finalizeUsage).sort(byFresh),
+    byWorkspace: [...workspaces.values()].map(finalizeUsage).sort(byFresh),
+    bySurface: [...surfaces.values()].map(finalizeUsage).sort(byFresh),
+    sessions: sessions.sort(byFresh).slice(0, MAX_RANGE_SESSIONS),
+  };
+}
+
+/** Daily totals for a GitHub-style calendar heatmap (last 26 weeks, UTC+8). */
+function computeHeatmap({ conversations, files, nowMs }) {
+  const dates = buildLastNDates(HEATMAP_DAYS, nowMs);
+  const days = new Map(dates.map((date) => [date, { date, freshTokens: 0, totalTokens: 0, steps: 0 }]));
+  for (const conv of conversations) {
+    const summary = files[conv.conversationId];
+    for (const [dateKey, bucket] of Object.entries(summary?.dailyBuckets || {})) {
+      const day = days.get(dateKey);
+      if (!day) continue;
+      day.freshTokens += bucket.inputTokens + bucket.outputTokens;
+      day.totalTokens += bucket.inputTokens + bucket.cacheReadTokens + bucket.outputTokens;
+      day.steps += bucket.steps;
+    }
+  }
+  return [...days.values()];
 }

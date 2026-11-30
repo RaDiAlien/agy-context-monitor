@@ -1,6 +1,8 @@
 {
   "command": "node",
-  "args": ["main.mjs"],
+  "args": [
+    "main.mjs"
+  ],
   "restart_policy": "always",
   "display_name": "Context & TPS",
   "description": "Live context window capacity, cache hit rate, observed TPS, and usage dashboard.",
@@ -15,6 +17,11 @@
         "path": "/",
         "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
         "title": "Context & TPS"
+      },
+      {
+        "path": "/full",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "Context Monitor"
       }
     ]
   }

@@ -101,6 +101,9 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
         capacityOverride: { modelKey: metrics.model.key, preset: '200k' },
         locale: 'en',
         sessionStartPill: false,
+        theme: 'dark',
+        historyRange: 7,
+        chartScale: 'bogus',
       }),
     });
     assert.equal(prefRes.status, 200);
@@ -110,6 +113,10 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       sessionStartPill: false,
       inlineContextAlert: true,
       showConversationTitles: false,
+      theme: 'dark',
+      fontScale: 'md',
+      chartScale: 'linear',
+      historyRange: 7,
       capacityOverrides: { 'gemini-4-carbon': '200k' },
     });
 
@@ -139,6 +146,10 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       inlineContextAlert: true,
       showConversationTitles: false,
       capacityOverrides: {},
+      theme: 'dark',
+      fontScale: 'md',
+      chartScale: 'linear',
+      historyRange: 7,
     });
     const metricsReset = await (await fetch(`${baseUrl}/api/metrics?conversationId=${convId}`)).json();
     assert.equal(metricsReset.context.totalTokens, 262_144);

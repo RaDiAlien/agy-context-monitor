@@ -8,6 +8,7 @@ import {
   resolveContextCapacity,
   resolveModelKey,
 } from './models.mjs';
+import { buildCompositionBreakdown } from './composition.mjs';
 
 const MIN_TPS_ELAPSED_SEC = 0.4;
 const MAX_TPS_ELAPSED_SEC = 600;
@@ -266,6 +267,8 @@ export function computeConversationMetrics({
   calibration = null,
   subagents = null,
   fallbackModel = null,
+  composition = null,
+  subagentMembers = null,
 }) {
   const steps = transcript?.steps ?? [];
   const transitions = transcript?.transitions ?? [];
@@ -406,12 +409,17 @@ export function computeConversationMetrics({
 
   let sumCostUsd = 0;
   let sumFullCostUsd = 0;
+  let lastCallAtMs = 0;
   for (const row of plannerSteps) {
     const stepCost = estimateTokenCost(row.model ?? detectedModel, {
       uncachedInputTokens: row.uncachedInputTokens,
       cacheReadTokens: row.cacheReadTokens,
       outputTokens: row.outputTokens,
     });
+    row.estimatedCostUsd = roundUsd(stepCost.estimatedCostUsd);
+    if (row.createdAtMs > 0) {
+      lastCallAtMs = Math.max(lastCallAtMs, row.createdAtMs + Math.round((row.elapsedSec || 0) * 1000));
+    }
     sumCostUsd += stepCost.estimatedCostUsd;
     sumFullCostUsd += stepCost.fullCostWithoutCacheUsd;
   }
@@ -481,8 +489,10 @@ export function computeConversationMetrics({
     ? capacityPreset
     : (capacityOverrides && isValidPresetId(capacityOverrides[modelKey]) ? capacityOverrides[modelKey] : 'auto');
 
+  const learnedFloor = modelKey !== 'unknown' ? calibration?.learnedFloorByModelKey?.[modelKey] : null;
   const capacity = resolveContextCapacity(detectedModel, overridePreset, {
     observedCompactionTokens,
+    observedFloorTokens: Number.isFinite(learnedFloor) ? learnedFloor : null,
     currentUsedTokens: contextUsedTokens,
     allowPromotion: !switchPending,
   });
@@ -504,6 +514,12 @@ export function computeConversationMetrics({
   } else if (contextPercent >= 70) {
     healthLevel = 'warning';
   }
+  // Display pressure bands: healthy <65% · elevated 65–79% · high >=80% · overflow >100%.
+  const rawPercent = contextTotalTokens > 0 ? (contextUsedTokens / contextTotalTokens) * 100 : 0;
+  let pressure = 'healthy';
+  if (rawPercent > 100) pressure = 'overflow';
+  else if (rawPercent >= 80) pressure = 'high';
+  else if (rawPercent >= 65) pressure = 'elevated';
 
   const normalizedSubagents = {
     count: subagents?.count || 0,
@@ -551,12 +567,29 @@ export function computeConversationMetrics({
       usedPercent: Number(contextPercent.toFixed(2)),
       cacheHitRate: Number((latestCacheHitRate * 100).toFixed(2)),
       healthLevel,
+      pressure,
       overCapacity,
       switchPending,
       justCompacted: postCheckpointEmpty,
       lastStepCacheBust: postCheckpointEmpty ? null : (latestPromptStep?.cacheBustReason ?? null),
     },
     forecast,
+    composition: buildCompositionBreakdown(composition, {
+      usedTokens: contextUsedTokens,
+      justCompacted: postCheckpointEmpty,
+    }),
+    cache: {
+      lastCallAtMs: lastCallAtMs || null,
+      ttlMs: CACHE_TTL_GAP_MS,
+      sessionHitRate: Number((sessionCacheHitRate * 100).toFixed(2)),
+    },
+    checkpoints: sessionCheckpoints.map((c) => ({
+      stepIndex: c.stepIndex,
+      createdAtMs: c.createdAtMs || null,
+      triggerTokens: c.triggerTokens || 0,
+      summaryTokens: c.summaryTokens || 0,
+      manual: Boolean(c.manual),
+    })),
     compaction: {
       count: sessionCheckpoints.length,
       autoCount: autoCheckpoints.length,
@@ -601,7 +634,7 @@ export function computeConversationMetrics({
         cacheSavedPercent,
       },
     },
-    subagents: normalizedSubagents,
+    subagents: { ...normalizedSubagents, members: Array.isArray(subagentMembers) ? subagentMembers : [] },
     steps: plannerSteps.map(({ footprint, ...row }) => ({
       ...row,
       contextTokens: footprint,

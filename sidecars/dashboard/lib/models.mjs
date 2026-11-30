@@ -357,7 +357,7 @@ export function snapObservedCompactionToWindow(triggerTokens) {
 export function resolveContextCapacity(
   modelName,
   presetId = 'auto',
-  { observedCompactionTokens = null, currentUsedTokens = 0, allowPromotion = true } = {}
+  { observedCompactionTokens = null, observedFloorTokens = null, currentUsedTokens = 0, allowPromotion = true } = {}
 ) {
   const rule = matchModelRule(modelName);
   const providerCapacityTokens = rule?.providerCapacityTokens ?? null;
@@ -385,13 +385,20 @@ export function resolveContextCapacity(
     ? 'checkpoint-calibrated'
     : (rule ? 'effective-model' : 'default');
 
+  const promoteTo = (tokens) => {
+    const maxCap = Math.max(tokens, providerCapacityTokens || 1_048_576);
+    return PROMOTION_TIERS.find((tier) => tier >= tokens && tier <= maxCap) ?? maxCap;
+  };
+
+  // Another conversation of this model family already ran past the known window without
+  // compacting, so the host window is at least that large (learned across sessions).
+  if (Number.isFinite(observedFloorTokens) && observedFloorTokens > capacityTokens * 1.03) {
+    capacityTokens = promoteTo(observedFloorTokens);
+    source = 'observed-floor';
+  }
+
   if (allowPromotion && Number.isFinite(currentUsedTokens) && currentUsedTokens > capacityTokens * 1.03) {
-    const maxCap = Math.max(currentUsedTokens, providerCapacityTokens || 1_048_576);
-    let promoted = PROMOTION_TIERS.find((tier) => tier >= currentUsedTokens && tier <= maxCap);
-    if (!promoted) {
-      promoted = maxCap;
-    }
-    capacityTokens = promoted;
+    capacityTokens = promoteTo(currentUsedTokens);
     source = 'observed-growth';
   }
 

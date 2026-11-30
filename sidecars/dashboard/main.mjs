@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAPACITY_PRESETS } from './lib/models.mjs';
@@ -13,7 +13,8 @@ import {
 } from './lib/paths.mjs';
 import { readPreferences, writePreferences } from './lib/preferences.mjs';
 import { readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
-import { computeUsageRollup } from './lib/usage-rollup.mjs';
+import { computeUsageRollup, VALID_RANGE_DAYS } from './lib/usage-rollup.mjs';
+import { readContextComposition } from './lib/composition.mjs';
 import { checkRequest, readJsonBody } from './lib/http-security.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,23 @@ function loadStaticFile(baseDir, filename, contentType, extraHeaders = {}) {
   };
 }
 
+const MODULE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,40}\.js$/;
+const MAX_SUBAGENT_MEMBERS = 40;
+
+/** Browser ES modules under `public/js/` (flat, lowercase names only). */
+function listModuleFiles() {
+  try {
+    return readdirSync(join(PUBLIC_DIR, 'js')).filter((name) => MODULE_NAME_RE.test(name));
+  } catch {
+    return [];
+  }
+}
+
+/** Every static path the dashboard serves (page routes + assets + browser modules). */
+export function listPagePaths() {
+  return ['/', '/full', '/styles.css', '/app.js', '/logo.svg', ...listModuleFiles().map((name) => `/js/${name}`)];
+}
+
 function jsonReply(status, payload) {
   return {
     status,
@@ -101,8 +119,15 @@ function jsonReply(status, payload) {
 export function createDashboardService({ env = process.env } = {}) {
   return {
     getPage(pathname) {
+      if (typeof pathname === 'string' && pathname.startsWith('/js/')) {
+        const name = pathname.slice(4);
+        if (MODULE_NAME_RE.test(name) && listModuleFiles().includes(name)) {
+          return loadStaticFile(join(PUBLIC_DIR, 'js'), name, 'application/javascript; charset=utf-8');
+        }
+      }
       switch (pathname) {
         case '/':
+        case '/full':
           return loadStaticFile(PUBLIC_DIR, 'index.html', 'text/html; charset=utf-8', {
             'Content-Security-Policy': CSP_HEADER,
           });
@@ -133,7 +158,7 @@ export function createDashboardService({ env = process.env } = {}) {
       }
 
       const prefs = readPreferences(env);
-      const rollup = computeUsageRollup({ env, persistCache: true });
+      const rollup = computeUsageRollup({ env, persistCache: true, capacityOverrides: prefs.capacityOverrides });
       const envConv = isValidConversationId(env.ANTIGRAVITY_CONVERSATION_ID)
         ? env.ANTIGRAVITY_CONVERSATION_ID.trim()
         : null;
@@ -159,7 +184,8 @@ export function createDashboardService({ env = process.env } = {}) {
         });
       }
 
-      const transcript = readConversationTranscript(resolveTranscriptPath(convId, env));
+      const transcriptPath = resolveTranscriptPath(convId, env);
+      const transcript = readConversationTranscript(transcriptPath);
       const timings = readHookTimings(resolveTimingsPath(convId, env));
       const convMeta = rollup.conversations.find((c) => c.conversationId === convId);
       const subagentTree = rollup.subagentsByRoot?.[convId]
@@ -181,6 +207,23 @@ export function createDashboardService({ env = process.env } = {}) {
         fallbackModel: convMeta?.model
           ? { name: convMeta.model, inferred: Boolean(convMeta.modelInferred), source: convMeta.modelSource }
           : null,
+        composition: readContextComposition(transcriptPath),
+        subagentMembers: rollup.conversations
+          .filter((c) => c.kind === 'agent' && (c.rootConversationId === convId || c.parentId === convId))
+          .slice(0, MAX_SUBAGENT_MEMBERS)
+          .map((c) => ({
+            conversationId: c.conversationId,
+            parentId: c.parentId ?? null,
+            model: c.model,
+            modelInferred: Boolean(c.modelInferred),
+            updatedAtMs: c.updatedAtMs,
+            stepCount: c.stepCount,
+            freshTokens: c.freshTokens,
+            totalTokens: c.totalTokens,
+            contextUsedTokens: c.contextUsedTokens,
+            contextPercent: c.contextPercent,
+            estimatedCostUsd: c.estimatedCostUsd,
+          })),
       });
       if (!metrics.workspace && convMeta?.workspace) {
         metrics.workspace = convMeta.workspace;
@@ -198,14 +241,29 @@ export function createDashboardService({ env = process.env } = {}) {
 
     getConversations() {
       const prefs = readPreferences(env);
-      const rollup = computeUsageRollup({ env, persistCache: true, withHeaders: prefs.showConversationTitles });
+      const rollup = computeUsageRollup({
+        env,
+        persistCache: true,
+        withHeaders: prefs.showConversationTitles,
+        capacityOverrides: prefs.capacityOverrides,
+      });
       return jsonReply(200, {
         conversations: rollup.conversations,
       });
     },
 
-    getHistory() {
-      const { conversations, calibration, subagentsByRoot, ...rest } = computeUsageRollup({ env, persistCache: true });
+    getHistory(query = {}) {
+      const requested = query.range === undefined || query.range === '' ? 30 : Number(query.range);
+      if (!VALID_RANGE_DAYS.includes(requested)) {
+        return jsonReply(400, { error: 'invalid_range' });
+      }
+      const prefs = readPreferences(env);
+      const { conversations, calibration, subagentsByRoot, ...rest } = computeUsageRollup({
+        env,
+        persistCache: true,
+        rangeDays: requested,
+        withHeaders: prefs.showConversationTitles,
+      });
       return jsonReply(200, { ...rest, conversationCount: conversations.length });
     },
 
@@ -256,7 +314,7 @@ export async function startServer({ env = process.env, port, sidecarSdk } = {}) 
     const { SidecarApp, Response: SdkResponse } = sidecarSdk ?? await loadSidecarSdk(env);
     const app = new SidecarApp();
 
-    for (const path of ['/', '/styles.css', '/app.js', '/logo.svg']) {
+    for (const path of listPagePaths()) {
       app.page(path, () => toSdkResponse(SdkResponse, service.getPage(path)));
     }
 
@@ -328,9 +386,9 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
         return;
       }
 
-      if (req.method === 'GET' && ['/', '/styles.css', '/app.js', '/logo.svg'].includes(url.pathname)) {
+      if (req.method === 'GET' && listPagePaths().includes(url.pathname)) {
         const page = service.getPage(url.pathname);
-        if (standalone && url.pathname === '/') {
+        if (standalone && (url.pathname === '/' || url.pathname === '/full')) {
           page.headers['Content-Security-Policy'] += "; frame-ancestors 'none'";
           page.headers['X-Frame-Options'] = 'DENY';
         }
@@ -343,7 +401,7 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
         const query = Object.fromEntries(url.searchParams.entries());
         if (url.pathname === '/api/metrics') return sendReply(service.getMetrics(query));
         if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
-        if (url.pathname === '/api/history') return sendReply(service.getHistory());
+        if (url.pathname === '/api/history') return sendReply(service.getHistory(query));
         if (url.pathname === '/api/preferences') return sendReply(service.getPreferences());
       }
 

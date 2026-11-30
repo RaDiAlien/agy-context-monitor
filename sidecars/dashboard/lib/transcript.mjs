@@ -1,5 +1,5 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
-import { cleanModelName, extractModelTransition, prettifyModelId } from './models.mjs';
+import { cleanModelName, extractModelTransition, isInternalWorkerModel, prettifyModelId } from './models.mjs';
 import { GUID_RE, sanitizeWorkspaceName } from './paths.mjs';
 
 const MAX_CACHE_ENTRIES = 128;
@@ -38,6 +38,13 @@ function unquoteToolArg(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().replace(/^"+|"+$/g, '').trim();
   return cleanModelName(trimmed);
+}
+
+/** Per-step `model` id -> display name; internal worker / placeholder ids are ignored. */
+function stepModelFromRaw(raw) {
+  const cleaned = cleanModelName(raw);
+  if (!cleaned || isInternalWorkerModel(cleaned) || /placeholder/i.test(cleaned)) return null;
+  return prettifyModelId(cleaned);
 }
 
 function parseEmbeddedJsonObject(text) {
@@ -375,10 +382,13 @@ export function readConversationTranscript(filePath) {
       toolCount,
       turnIndex,
       modelTransition,
+      // Newer transcripts record the model id that produced each planner response.
+      stepModel: type === 'PLANNER_RESPONSE' ? stepModelFromRaw(obj.model) : null,
     });
   }
 
-  // Assign effective transcript-derived model per step (backfilling pre-switch `fromModel`).
+  // Assign effective model per step: the per-step `model` field is authoritative; otherwise use
+  // transcript `Model Selection` switches (backfilling the pre-switch `fromModel`).
   let activeModel = transitions[0]?.fromModel ?? null;
   let tIdx = 0;
   const stepModelByIdx = new Map();
@@ -387,6 +397,7 @@ export function readConversationTranscript(filePath) {
       activeModel = transitions[tIdx].toModel ?? activeModel;
       tIdx++;
     }
+    if (step.stepModel) activeModel = step.stepModel;
     step.inferredModel = activeModel;
     stepModelByIdx.set(step.stepIndex, activeModel);
   }
