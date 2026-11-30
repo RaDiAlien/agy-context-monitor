@@ -21,7 +21,7 @@ Unlike DOM-injection or internal Language Server RPC probing tools (`app.asar` p
 > - Observed TPS reflects end-to-end step generation speed (`output_tokens / elapsedSec`), including model reasoning/TTFT when included in the invocation step duration.
 > - USD cost & prompt-cache savings are reference estimates based on public per-million-token API pricing tiers; account-level 5h/weekly quota bars are intentionally omitted because Antigravity does not expose a documented billing quota API.
 > - Full prompts and thinking text are read transiently while parsing local transcripts; they are not intentionally persisted in the derived cache or hook logs. Stored telemetry includes conversation IDs, model names, timestamps, usage counts and workspace folder basenames, which can still be sensitive.
-> - Conversation titles are **off by default**. Enabling “Conversation titles” in dashboard settings exposes the first 28 characters of the first user message to the authenticated dashboard. Titles remain in process memory and are not written to the usage cache.
+> - Conversation titles are **off by default**. Enabling “Conversation titles” in dashboard settings follows Antigravity's own conversation titles (including renames) via the documented local `ConversationService/ListConversations` endpoint, falling back to the first 28 characters of the first user message offline/standalone. Titles remain in process memory and are not written to the usage cache.
 > - Model changes are parsed only from bounded (≤512 chars) `USER_SETTINGS_CHANGE` blocks outside `USER_REQUEST`, with recognized model-name formats (any short Gemini codename such as Hydrogen / Carbon / Argon / Neon, Claude, GPT and o-series). A first selection (`from None to X`) is recorded with no previous model. Unwrapped legacy prose and unknown custom display names are ignored; hook model IDs remain a fallback. Text-only transcript metadata is not cryptographic proof of which model ran.
 
 ## Security and access
@@ -99,6 +99,10 @@ npm start
 ```
 
 ## Changelog
+
+### 1.3.1
+- Feature: conversation titles now follow Antigravity's actual sidebar titles (including custom renames) via the official local `product.v1.ConversationService/ListConversations` API (loopback-only, in-memory 10s cache, never written to disk), falling back to transcript first-message excerpts when offline/standalone.
+- UI: show the active conversation title in the auto-follow selector, Overview hero, Sessions tab (with short ID + one-click "Show titles" button when off), subagent root labels, Usage session rankings, and Markdown export.
 
 ### 1.3.0
 - UI redesign: modular zero-dependency dashboard (`Overview`, `Calls`, `Sessions`, `Usage`, `Settings`) with container-query responsive layouts for narrow side panes and wide `/full` sidebar views (`SIDECAR_UI_ENTRYPOINT_SIDEBAR`).

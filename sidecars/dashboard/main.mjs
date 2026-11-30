@@ -15,6 +15,7 @@ import { readPreferences, writePreferences } from './lib/preferences.mjs';
 import { readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
 import { computeUsageRollup, VALID_RANGE_DAYS } from './lib/usage-rollup.mjs';
 import { readContextComposition } from './lib/composition.mjs';
+import { fetchHostConversationTitles, getCachedHostTitles } from './lib/conversations-api.mjs';
 import { checkRequest, readJsonBody } from './lib/http-security.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -166,7 +167,14 @@ export function createDashboardService({ env = process.env } = {}) {
       }
 
       const prefs = readPreferences(env);
-      const rollup = computeUsageRollup({ env, persistCache: true, capacityOverrides: prefs.capacityOverrides });
+      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
+      const rollup = computeUsageRollup({
+        env,
+        persistCache: true,
+        withHeaders: prefs.showConversationTitles,
+        hostTitles,
+        capacityOverrides: prefs.capacityOverrides,
+      });
       const envConv = isValidConversationId(env.ANTIGRAVITY_CONVERSATION_ID)
         ? env.ANTIGRAVITY_CONVERSATION_ID.trim()
         : null;
@@ -243,6 +251,9 @@ export function createDashboardService({ env = process.env } = {}) {
 
       return jsonReply(200, {
         ...metrics,
+        title: prefs.showConversationTitles ? (convMeta?.title ?? null) : null,
+        titleSource: prefs.showConversationTitles ? (convMeta?.titleSource ?? null) : null,
+        rootTitle: prefs.showConversationTitles ? (convMeta?.rootTitle ?? null) : null,
         preferences: prefs,
         capacityPresets: CAPACITY_PRESETS,
         appVersion: APP_VERSION,
@@ -251,10 +262,12 @@ export function createDashboardService({ env = process.env } = {}) {
 
     getConversations() {
       const prefs = readPreferences(env);
+      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
       const rollup = computeUsageRollup({
         env,
         persistCache: true,
         withHeaders: prefs.showConversationTitles,
+        hostTitles,
         capacityOverrides: prefs.capacityOverrides,
       });
       return jsonReply(200, {
@@ -268,11 +281,13 @@ export function createDashboardService({ env = process.env } = {}) {
         return jsonReply(400, { error: 'invalid_range' });
       }
       const prefs = readPreferences(env);
+      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
       const { conversations, calibration, subagentsByRoot, ...rest } = computeUsageRollup({
         env,
         persistCache: true,
         rangeDays: requested,
         withHeaders: prefs.showConversationTitles,
+        hostTitles,
       });
       return jsonReply(200, { ...rest, conversationCount: conversations.length });
     },
@@ -409,6 +424,11 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
 
       if (req.method === 'GET') {
         const query = Object.fromEntries(url.searchParams.entries());
+        if (url.pathname === '/api/metrics' || url.pathname === '/api/conversations' || url.pathname === '/api/history') {
+          if (readPreferences(env).showConversationTitles) {
+            await fetchHostConversationTitles(env, { force: query.refresh === '1' });
+          }
+        }
         if (url.pathname === '/api/metrics') return sendReply(service.getMetrics(query));
         if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
         if (url.pathname === '/api/history') return sendReply(service.getHistory(query));

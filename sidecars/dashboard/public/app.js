@@ -1,5 +1,5 @@
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
-import { applyStaticTexts, getLocale, setLocale, t, isZh } from './js/i18n.js';
+import { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } from './js/i18n.js';
 import { $, el, formatRelative, formatTokens, mount, shortModel, AGENT_MODEL_LABEL } from './js/format.js';
 import { hideTip } from './js/charts.js';
 import { renderOverview, tickOverview } from './js/view-overview.js';
@@ -171,6 +171,12 @@ function conversationLabel(conv) {
   return `${isHost ? '★ ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
 }
 
+function autoFollowLabel() {
+  const m = state.metrics;
+  const activeTitle = m?.title || m?.rootTitle;
+  return activeTitle ? fmt('autoFollowWithTitle', { title: activeTitle }) : t('autoFollow');
+}
+
 function syncConvSelect() {
   const select = $('conv-select');
   const list = state.conversations;
@@ -182,7 +188,7 @@ function syncConvSelect() {
     const conv = list.find((c) => c.conversationId === id);
     if (conv && !mine.includes(conv) && !agents.includes(conv)) (conv.kind === 'agent' ? agents : mine).push(conv);
   }
-  const options = [el('option', { value: AUTO_FOLLOW_VAL }, t('autoFollow'))];
+  const options = [el('option', { value: AUTO_FOLLOW_VAL }, autoFollowLabel())];
   for (const [labelKey, group] of [['groupMine', mine], ['groupAgents', agents]]) {
     if (!group.length) continue;
     options.push(el('optgroup', { label: t(labelKey) },
@@ -195,6 +201,11 @@ function syncConvSelect() {
     state.selectedConvId = select.options[0]?.value ?? AUTO_FOLLOW_VAL;
   }
   select.value = state.selectedConvId;
+}
+
+function syncAutoFollowOption() {
+  const opt = $('conv-select')?.querySelector(`option[value="${AUTO_FOLLOW_VAL}"]`);
+  if (opt) opt.textContent = autoFollowLabel();
 }
 
 function syncConvButtons() {
@@ -212,24 +223,27 @@ function syncConvButtons() {
 
 // ------------------------------------------------------------------ data refresh
 
-async function refreshConversations() {
-  const data = await getJson('/api/conversations');
+async function refreshConversations(force = false) {
+  const data = await getJson(force ? '/api/conversations?refresh=1' : '/api/conversations');
   if (!data) return;
   state.conversations = data.conversations || [];
   syncConvSelect();
   if (state.activeTab === 'sessions') rerender();
 }
 
-async function refreshMetrics() {
-  let query = '';
+async function refreshMetrics(force = false) {
+  const params = [];
   if (state.selectedConvId === AUTO_FOLLOW_VAL) {
-    query = '?conversationId=latest';
+    params.push('conversationId=latest');
   } else {
     const targetId = state.selectedConvId || state.hostConvId;
-    if (targetId) query = `?conversationId=${encodeURIComponent(targetId)}`;
+    if (targetId) params.push(`conversationId=${encodeURIComponent(targetId)}`);
   }
+  if (force) params.push('refresh=1');
+  const query = params.length ? `?${params.join('&')}` : '';
   const data = await getJson(`/api/metrics${query}`);
   if (!data) return;
+  const prevTitle = state.metrics?.title ?? null;
   state.metrics = data;
   if (data.preferences) {
     const first = !state.prefs;
@@ -244,6 +258,7 @@ async function refreshMetrics() {
       applyAppearance();
     }
   }
+  if ((data.title ?? null) !== prevTitle) syncAutoFollowOption();
   syncConvButtons();
   rerender();
 }
@@ -265,9 +280,9 @@ function viewKey(tab) {
   switch (tab) {
     case 'overview':
     case 'calls':
-      return `${common}|${m?.conversationId}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}`;
+      return `${common}|${m?.conversationId}|${m?.title || ''}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}`;
     case 'sessions':
-      return `${common}|${state.conversations.length}|${state.conversations[0]?.updatedAtMs}|${state.hostConvId}`;
+      return `${common}|${state.conversations.length}|${state.conversations.slice(0, 10).map((c) => `${c.conversationId}:${c.title || ''}:${c.updatedAtMs}`).join(',')}|${state.hostConvId}`;
     case 'usage':
       return `${common}|${state.historyLoadedAt}`;
     case 'settings':
@@ -377,7 +392,7 @@ $('btn-export').addEventListener('click', () => openExport({ state, getJson }));
 $('btn-refresh').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.classList.add('spin');
-  await Promise.all([refreshConversations(), refreshMetrics(), state.activeTab === 'usage' ? refreshHistory(true) : null]);
+  await Promise.all([refreshConversations(true), refreshMetrics(true), state.activeTab === 'usage' ? refreshHistory(true) : null]);
   rerender(true);
   setTimeout(() => btn.classList.remove('spin'), 400);
 });

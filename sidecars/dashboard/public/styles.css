@@ -253,6 +253,7 @@ html[data-layout="full"] .app { padding: 0 1.5rem 2rem; }
 .pressure-elevated .ring-sub { fill: var(--warn); }
 .pressure-high .ring-sub, .pressure-overflow .ring-sub { fill: var(--crit); }
 .hero-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 0.45rem; }
+.hero-title { font-size: 0.82rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: -0.2rem; }
 .model-name { font-size: 1.08rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.25; overflow-wrap: anywhere; }
 .hero-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.1rem; }
 .fig { display: flex; flex-direction: column; min-width: 0; }
@@ -453,6 +454,7 @@ html[data-layout="full"] .app { padding: 0 1.5rem 2rem; }
 .session.selected { border-color: var(--accent); background: var(--accent-soft); }
 .session-top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
 .session-title { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.session-id { font-weight: 400; font-size: 0.76rem; color: var(--muted-fg); opacity: 0.8; }
 .star { color: var(--warn); }
 .session-time { flex: none; font-size: 0.78rem; color: var(--muted-fg); }
 .session-bottom { display: flex; align-items: center; gap: 0.5rem; }

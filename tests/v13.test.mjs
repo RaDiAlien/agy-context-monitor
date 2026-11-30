@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildCompositionBreakdown, clearCompositionCache, estimateTextTokens, readContextComposition } from '../sidecars/dashboard/lib/composition.mjs';
+import { clearHostTitlesCache, fetchHostConversationTitles, isLoopbackAddress } from '../sidecars/dashboard/lib/conversations-api.mjs';
 import { resolveContextCapacity } from '../sidecars/dashboard/lib/models.mjs';
 import { clearTranscriptCaches, readConversationTranscript } from '../sidecars/dashboard/lib/transcript.mjs';
 import { computeUsageRollup } from '../sidecars/dashboard/lib/usage-rollup.mjs';
@@ -161,6 +163,108 @@ test('static routes: /full and whitelisted modules are served; traversal and unk
     assert.equal((await fetch(`${base}/api/history?range=7`)).status, 401);
   } finally {
     await new Promise((r) => started.server.close(r));
+    rmSync(appData, { recursive: true, force: true });
+  }
+});
+
+test('host conversation titles follow ConversationService annotations.title, renames, and respect privacy toggle', async () => {
+  assert.equal(isLoopbackAddress('127.0.0.1:5387'), true);
+  assert.equal(isLoopbackAddress('localhost:63795'), true);
+  assert.equal(isLoopbackAddress('[::1]:8080'), true);
+  assert.equal(isLoopbackAddress('attacker.invalid:443'), false);
+  assert.equal(isLoopbackAddress('127.0.0.1:99999'), false);
+  // Refuses to send CSRF token to non-loopback address.
+  assert.equal((await fetchHostConversationTitles({ ANTIGRAVITY_LS_ADDRESS: '192.0.2.1:80', ANTIGRAVITY_CSRF_TOKEN: 'secret' })).size, 0);
+
+  const appData = mkdtempSync(join(tmpdir(), 'agy-titles-'));
+  const titledId = '11111111-2222-4333-8444-555555555555';
+  const summaryOnlyId = '22222222-2222-4333-8444-555555555555';
+  const offlineId = '33333333-2222-4333-8444-555555555555';
+  const childId = '44444444-2222-4333-8444-555555555555';
+  const mkStep = (text) => [
+    { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: iso(0), content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>` },
+    { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: iso(1), model: 'claude-opus-5-5-high', input_tokens: 500, cache_read_tokens: 1000, output_tokens: 100 },
+  ];
+  mkConversation(appData, titledId, mkStep('raw prompt for titled session'));
+  mkConversation(appData, summaryOnlyId, mkStep('raw prompt for summary session'));
+  mkConversation(appData, offlineId, mkStep('offline transcript fallback'));
+  mkConversation(appData, childId, [
+    { step_index: 0, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', created_at: iso(2), content: `[Message] sender=${titledId} content=subtask` },
+    { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: iso(3), model: 'gemini-4-hydrogen-high', input_tokens: 100, cache_read_tokens: 0, output_tokens: 50 },
+  ]);
+
+  let currentTitle = 'Sidebar Auto Title';
+  let lsCalls = 0;
+  const mockLs = createServer((req, res) => {
+    if (req.url === '/product.v1.ConversationService/ListConversations' && req.headers['x-antigravity-csrf-token'] === 'test-csrf') {
+      lsCalls++;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        conversations: [
+          { id: titledId, annotations: { title: currentTitle }, state: { summary: 'ignored summary' } },
+          { id: summaryOnlyId, annotations: { title: '' }, state: { summary: 'Host Summary Title' } },
+        ],
+      }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => mockLs.listen(0, '127.0.0.1', r));
+  const lsPort = mockLs.address().port;
+
+  clearHostTitlesCache();
+  clearTranscriptCaches();
+  const pluginData = join(appData, 'pd');
+  const env = {
+    ANTIGRAVITY_APP_DATA_DIR: appData,
+    PLUGIN_DATA: pluginData,
+    ANTIGRAVITY_LS_ADDRESS: `127.0.0.1:${lsPort}`,
+    ANTIGRAVITY_CSRF_TOKEN: 'test-csrf',
+  };
+  const started = await startServer({ env, port: 0 });
+  const base = `http://127.0.0.1:${started.port}`;
+  const auth = { headers: { 'X-Sidecar-Token': started.token } };
+  try {
+    // Default off: LS is not even called, and no titles are exposed.
+    const offList = await (await fetch(`${base}/api/conversations`, auth)).json();
+    assert.equal(lsCalls, 0);
+    assert.equal(offList.conversations.every((c) => !c.title && !c.rootTitle), true);
+
+    // Enable titles: host annotations.title > state.summary > transcript excerpt.
+    await fetch(`${base}/api/preferences`, {
+      method: 'POST',
+      headers: { ...auth.headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ showConversationTitles: true }),
+    });
+    const onList = await (await fetch(`${base}/api/conversations`, auth)).json();
+    assert.equal(lsCalls, 1);
+    const byId = Object.fromEntries(onList.conversations.map((c) => [c.conversationId, c]));
+    assert.equal(byId[titledId].title, 'Sidebar Auto Title');
+    assert.equal(byId[titledId].titleSource, 'host-title');
+    assert.equal(byId[summaryOnlyId].title, 'Host Summary Title');
+    assert.equal(byId[summaryOnlyId].titleSource, 'host-summary');
+    assert.equal(byId[offlineId].title, 'offline transcript fallback');
+    assert.equal(byId[offlineId].titleSource, 'transcript');
+    assert.equal(byId[childId].rootTitle, 'Sidebar Auto Title');
+
+    const metrics = await (await fetch(`${base}/api/metrics?conversationId=${titledId}`, auth)).json();
+    assert.equal(metrics.title, 'Sidebar Auto Title');
+    assert.equal(metrics.titleSource, 'host-title');
+
+    // Rename in Antigravity + force refresh updates immediately.
+    currentTitle = 'User Renamed Title';
+    const refreshed = await (await fetch(`${base}/api/conversations?refresh=1`, auth)).json();
+    assert.equal(refreshed.conversations.find((c) => c.conversationId === titledId).title, 'User Renamed Title');
+    assert.equal(lsCalls, 2);
+
+    // Titles are never persisted to usage-cache.json.
+    const cacheText = readFileSync(join(pluginData, 'usage-cache.json'), 'utf8');
+    assert.equal(cacheText.includes('Sidebar Auto Title'), false);
+    assert.equal(cacheText.includes('User Renamed Title'), false);
+  } finally {
+    await new Promise((r) => started.server.close(r));
+    await new Promise((r) => mockLs.close(r));
     rmSync(appData, { recursive: true, force: true });
   }
 });

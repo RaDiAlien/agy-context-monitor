@@ -24,7 +24,8 @@ function buildMarkdown(state) {
   if (m?.conversationId) {
     const ctx = m.context || {};
     const totals = m.sessionTotals || {};
-    lines.push(`## ${t('mdConversation')} \`${m.conversationId.slice(0, 8)}\``, '',
+    const label = m.title ? `${m.title} (\`${m.conversationId.slice(0, 8)}\`)` : `\`${m.conversationId.slice(0, 8)}\``;
+    lines.push(`## ${t('mdConversation')} ${label}`, '',
       `| ${t('mdField')} | ${t('mdValue')} |`, '|---|---|',
       `| ${t('mdModel')} | ${displayModel(m.model?.name)} |`,
       `| ${t('mdContext')} | ${formatTokens(ctx.usedTokens)} / ${formatTokens(ctx.totalTokens)} (${ctx.usedPercent}%) |`,

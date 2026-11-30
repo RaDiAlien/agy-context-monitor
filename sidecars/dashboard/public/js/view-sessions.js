@@ -51,9 +51,11 @@ export function renderSessions(container, conversations, ctx) {
     const isHost = c.conversationId === ctx.state.hostConvId;
     const pct = Number(c.contextPercent) || 0;
     const pressure = pressureOf(pct);
+    const shortId = c.conversationId.slice(0, 8);
+    const hasTitle = Boolean(c.kind === 'agent' ? c.rootTitle : c.title);
     const title = c.kind === 'agent'
       ? `${t('agentPrefix')} · ${c.rootTitle ? `「${c.rootTitle}」` : (c.rootConversationId || c.parentId || c.conversationId).slice(0, 8)}`
-      : (c.title || c.conversationId.slice(0, 8));
+      : (c.title || shortId);
     const chips = [
       c.model && c.model !== AGENT_MODEL_LABEL ? el('span.chip', shortModel(c.model), c.modelInferred ? ' *' : '') : null,
       c.workspace ? el('span.chip', el('span.chip-icon', '📁'), c.workspace) : null,
@@ -68,7 +70,7 @@ export function renderSessions(container, conversations, ctx) {
       onkeydown: (e) => { if (e.key === 'Enter') ctx.actions.selectConversation(c.conversationId); },
     },
     el('div.session-top',
-      el('span.session-title', isHost ? el('span.star', '★ ') : null, title),
+      el('span.session-title', { title }, isHost ? el('span.star', '★ ') : null, title, hasTitle ? el('span.session-id.mono', ` ${shortId}`) : null),
       el('span.session-time', formatRelative(c.updatedAtMs)),
     ),
     el('div.chip-row', ...chips),
@@ -100,12 +102,19 @@ export function renderSessions(container, conversations, ctx) {
       fmt('showMore', { n: filtered.length - shown.length }))
     : null;
 
+  const titlesOn = ctx.state.prefs?.showConversationTitles === true;
   mount(container,
     el('section.card.card-flush',
-      el('header.card-head', el('h3.card-title', t('sessionsTitle')), el('span.badge.num', String(list.length))),
+      el('header.card-head',
+        el('h3.card-title', t('sessionsTitle')),
+        el('div.head-actions',
+          !titlesOn ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.updatePreference({ showConversationTitles: true }) }, t('enableTitles')) : null,
+          el('span.badge.num', String(list.length)),
+        ),
+      ),
       controls,
       rows.length ? el('div.session-list', rows) : el('div.empty.empty-sm', t('noSessions')),
       more,
-      el('p.hint', ctx.state.prefs?.showConversationTitles ? t('sessionsHint') : t('sessionsHintNoTitles')),
+      el('p.hint', titlesOn ? t('sessionsHint') : t('sessionsHintNoTitles')),
     ));
 }

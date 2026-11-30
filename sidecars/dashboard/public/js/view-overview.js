@@ -98,6 +98,10 @@ function renderHero(data, width) {
     data.conversationKind === 'agent' ? chip(t('subagent'), { tone: 'muted' }) : null,
   );
 
+  const sessionTitle = data.conversationKind === 'agent'
+    ? (data.rootTitle ? `${t('agentPrefix')} · ${data.rootTitle}` : null)
+    : (data.title || null);
+
   const pressureLabel = t('pressure')[pressure] || pressure;
   const main = el('div.hero-main',
     el('div.hero-ring', ring({
@@ -108,6 +112,7 @@ function renderHero(data, width) {
       sub: pressureLabel,
     })),
     el('div.hero-info',
+      sessionTitle ? el('div.hero-title', { title: sessionTitle }, sessionTitle) : null,
       el('div.model-name', { title: model.inferredFromRecent ? t('inferredTip') : '' }, modelName),
       chips,
       el('div.hero-figures',

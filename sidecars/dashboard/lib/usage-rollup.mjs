@@ -273,6 +273,7 @@ export function computeUsageRollup({
   nowMs = Date.now(),
   persistCache = true,
   withHeaders = false,
+  hostTitles = null,
   rangeDays = null,
   capacityOverrides = null,
 } = {}) {
@@ -548,7 +549,9 @@ export function computeUsageRollup({
 
     if (withHeaders) {
       const header = readConversationHeader(transcriptPaths.get(convId));
-      conv.title = header.title;
+      const hostEntry = hostTitles?.get?.(convId);
+      conv.title = hostEntry?.title ?? header.title;
+      conv.titleSource = hostEntry ? hostEntry.source : (header.title ? 'transcript' : null);
       conv.parentId = conv.parentId ?? header.parentId;
       if (header.kind === 'agent') conv.kind = 'agent';
     }
