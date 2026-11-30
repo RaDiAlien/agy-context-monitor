@@ -2,7 +2,7 @@
 // host iframe blocks clipboard or downloads.
 import { t, fmt } from './i18n.js';
 import { displayModel, el, formatTokens, formatUsd } from './format.js';
-import { mdIcon } from './charts.js';
+import { attachTip, mdIcon } from './charts.js';
 
 function csvEscape(value) {
   const s = value === null || value === undefined ? '' : String(value);
@@ -113,11 +113,13 @@ function download(filename, text, body, status, type = 'text/csv;charset=utf-8')
   }
 }
 
-function modalShell(title, body, status) {
+function modalShell(title, body, status, titleTip = null) {
   const close = () => backdrop.remove();
+  const heading = el(`h3${titleTip ? '.has-tip' : ''}`, title);
+  if (titleTip) attachTip(heading, titleTip);
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
+      el('header.modal-head', heading, el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));
@@ -131,7 +133,7 @@ export async function openHandoff({ state, getJson }) {
   const convId = state.metrics?.conversationId;
   const status = el('div.export-status', { role: 'status' });
   const body = el('div.modal-body', el('p.hint', t('handoffLoading')));
-  const backdrop = modalShell(t('handoffModal'), body, status);
+  const backdrop = modalShell(t('handoffModal'), body, status, t('handoffNote'));
   backdrop.querySelector('.modal')?.classList.add('modal-wide');
   if (!convId) {
     body.replaceChildren(el('p.hint', t('handoffFailed')));
@@ -146,7 +148,6 @@ export async function openHandoff({ state, getJson }) {
   area.value = data.markdown;
   const name = `handoff-${convId.slice(0, 8)}-${stamp()}.md`;
   body.replaceChildren(
-    el('p.hint', t('handoffNote')),
     area,
     el('div.modal-actions',
       el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),

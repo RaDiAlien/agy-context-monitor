@@ -399,9 +399,16 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .ring-sub { font-size: 0.78rem; fill: var(--muted-fg); font-weight: 500; }
 .pressure-elevated .ring-sub { fill: var(--warn); }
 .pressure-high .ring-sub, .pressure-overflow .ring-sub { fill: var(--crit); }
-.hero-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.hero-title { font-size: 0.82rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: -3px; }
+.hero-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.hero-title { font-size: 0.82rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: -2px; }
 .model-name { font-size: 1.12rem; font-weight: 500; letter-spacing: -0.015em; line-height: 1.28; overflow-wrap: anywhere; color: var(--fg); }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 0.8rem; color: var(--muted-fg); line-height: 1.35; }
+.hero-meta-item { white-space: nowrap; }
+.hero-meta-sep { opacity: 0.55; }
+.has-tip { cursor: default; }
+.has-tip:hover { color: var(--fg); }
+.card-title.has-tip:hover,
+.setting-label.has-tip:hover { text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
 .hero-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
 .fig { display: flex; flex-direction: column; min-width: 0; }
 .fig-label { font-size: 0.76rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -480,9 +487,6 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .unit { font-size: 0.78rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-sub { font-size: 0.8rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-foot { font-size: 0.78rem; color: var(--muted-fg); margin-top: auto; padding-top: 4px; }
-.sparkline { margin-top: 4px; max-width: 100%; }
-.spark-line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.spark-dot { fill: var(--ok); }
 
 .ttl { margin-top: 4px; font-size: 0.78rem; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; min-height: 1.1em; }
 .ttl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -708,7 +712,7 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .settings-head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .settings-title { margin: 0; font-size: 1.08rem; font-weight: 500; color: var(--fg); }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); column-gap: var(--gap); align-items: start; }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .card-head + .setting { border-top: 0; padding-top: 2px; }
 .setting-text { min-width: 0; }
 .setting-label { font-weight: 500; font-size: 0.92rem; color: var(--fg); }
@@ -874,25 +878,18 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .turn-think-bar { flex: 1; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .turn-think-bar span { display: block; height: 100%; border-radius: 2px; background: var(--c-thinking); }
 
-/* ------------------------------------------------------------ compact hero handoff button (MD2 outlined) */
+/* ------------------------------------------------------------ compact hero handoff button (calm neutral MD2) */
 .handoff-btn {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 28px; padding: 0 10px; white-space: nowrap; flex: none;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  background: var(--surface); color: var(--accent);
-  font-size: 0.8rem; font-weight: 500; letter-spacing: 0.01em;
-  transition: background-color 0.15s, border-color 0.15s;
+  height: 26px; padding: 0 9px; white-space: nowrap; flex: none;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: transparent; color: var(--fg-2);
+  font-size: 0.79rem; font-weight: 500; letter-spacing: 0.01em;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
-.handoff-btn:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
-.handoff-btn.urgent {
-  border-color: color-mix(in srgb, var(--warn) 60%, var(--line));
-  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
-  color: color-mix(in srgb, var(--warn) 84%, var(--fg));
-}
-.handoff-btn.urgent:hover {
-  border-color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 20%, var(--surface));
-}
+.handoff-btn .md-icon { color: var(--muted-fg); transition: color 0.15s; }
+.handoff-btn:hover { background: var(--state-hover); border-color: var(--line-strong); color: var(--fg); }
+.handoff-btn:hover .md-icon { color: var(--fg); }
 
 /* ------------------------------------------------------------ composition residual */
 .residual { margin: 8px 0 0 4px; padding: 8px 0 0 12px; border-left: 2px solid var(--line); }

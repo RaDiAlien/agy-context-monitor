@@ -108,8 +108,10 @@ function renderChart(range, ctx) {
 
   // `.usage-grid` switches to 1.5fr / 1fr at 860px; size the SVG to the main column.
   const mainColW = ctx.width >= 860 ? Math.floor((ctx.width - 12) * 0.6) : ctx.width;
+  const chartHeading = el('h3.card-title.has-tip', chartTitle(range));
+  attachTip(chartHeading, [scale === 'log' ? t('logNote') : '', t('usageHint')].filter(Boolean).join('\n'));
   return el('section.card',
-    el('header.card-head', el('h3.card-title', chartTitle(range)), controls),
+    el('header.card-head', chartHeading, controls),
     el('div.chart-box', stackedBars(bars, {
       width: Math.max(220, mainColW - 30),
       height: 160,
@@ -117,7 +119,6 @@ function renderChart(range, ctx) {
       fmt: formatAxisTokens,
     })),
     legend,
-    scale === 'log' ? el('p.hint', t('logNote')) : null,
   );
 }
 
@@ -257,17 +258,21 @@ export function renderUsage(container, history, ctx) {
     rankRows(range, view.rank, ctx),
   );
 
+  const summaryNode = el('div.subhead.has-tip', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays }));
+  attachTip(summaryNode, [
+    range.ledgerConversations ? fmt('ledgerNote', { n: range.ledgerConversations }) : '',
+    t('usageHint'),
+  ].filter(Boolean).join('\n'));
+
   mount(container,
     rangeControl,
     el('div.usage-subbar',
       renderPager(range, ctx),
-      el('div.subhead', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays }))),
+      summaryNode),
     kpis,
     el('div.usage-grid',
       el('div.col-main', renderChart(range, ctx), renderHeatmap(history.heatmap, ctx)),
       el('div.col-side', rankCard),
     ),
-    range.ledgerConversations ? el('p.hint', fmt('ledgerNote', { n: range.ledgerConversations })) : null,
-    el('p.hint', t('usageHint')),
   );
 }

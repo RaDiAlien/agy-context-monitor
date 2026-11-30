@@ -1,7 +1,7 @@
 // Settings panel: display, context window override, in-chat hints, privacy, about.
 import { t, fmt } from './i18n.js';
-import { CURRENCY_CODES, defaultRate, el, formatTokens, mount } from './format.js';
-import { mdIcon } from './charts.js';
+import { CURRENCY_CODES, defaultRate, el, formatCapacity, mount } from './format.js';
+import { attachTip, mdIcon } from './charts.js';
 
 function segmented(options, value, onPick) {
   return el('div.seg-control',
@@ -11,8 +11,10 @@ function segmented(options, value, onPick) {
 }
 
 function settingRow(label, control, hint = null) {
+  const labelNode = el(`div.setting-label${hint ? '.has-tip' : ''}`, label);
+  if (hint) attachTip(labelNode, hint);
   return el('div.setting',
-    el('div.setting-text', el('div.setting-label', label), hint ? el('div.setting-hint', hint) : null),
+    el('div.setting-text', labelNode),
     el('div.setting-control', control));
 }
 
@@ -69,15 +71,16 @@ export function renderSettings(container, data, ctx) {
     settingRow(t('setNumberStyle'), segmented(Object.entries(t('numberStyles')), prefs.numberStyle || 'auto', (v) => set({ numberStyle: v }))),
   );
 
+  const windowTitle = el('h3.card-title.has-tip', t('setWindow'));
+  attachTip(windowTitle, model.key && model.key !== 'unknown'
+    ? fmt('windowNote', { model: model.matchedRule || model.name || '' })
+    : t('windowNoteUnknown'));
   const windowCard = el('section.card',
-    el('header.card-head', el('h3.card-title', t('setWindow')), el('span.muted.small', `${model.overridden ? t('windowManual') : t('windowAuto')} · ${formatTokens(model.capacityTokens || 0)}`)),
+    el('header.card-head', windowTitle, el('span.muted.small', `${model.overridden ? t('windowManual') : t('windowAuto')} · ${formatCapacity(model.capacityTokens || 0)}`)),
     el('div.preset-pills', ...presets.map((p) => el(`button.preset-pill${p.id === activePreset ? '.active' : ''}`, {
       type: 'button',
       onclick: () => set({ capacityOverride: { modelKey: model.key || 'unknown', preset: p.id } }),
     }, p.id === 'auto' ? t('autoPreset') : p.label))),
-    el('p.hint', model.key && model.key !== 'unknown'
-      ? fmt('windowNote', { model: model.matchedRule || model.name || '' })
-      : t('windowNoteUnknown')),
   );
 
   const hints = el('section.card',
@@ -92,13 +95,15 @@ export function renderSettings(container, data, ctx) {
     settingRow(t('ledgerToggle'), toggle(prefs.keepLedger !== false, (v) => set({ keepLedger: v }), t('ledgerToggle')), t('ledgerHint')),
   );
 
+  const aboutTip = `${t('aboutText')}\n${ctx.state.isFull ? t('fullModeOn') : t('fullModeHint')}`;
+  const aboutTitle = el('h3.card-title.has-tip', t('setAbout'));
+  attachTip(aboutTitle, aboutTip);
+  const aboutRow = el('div.about.has-tip',
+    el('strong', 'AGY Context Monitor'), data?.appVersion ? el('span.muted', ` v${data.appVersion}`) : null);
+  attachTip(aboutRow, aboutTip);
   const about = el('section.card',
-    el('header.card-head', el('h3.card-title', t('setAbout'))),
-    el('div.about',
-      el('div', el('strong', 'AGY Context Monitor'), data?.appVersion ? el('span.muted', ` v${data.appVersion}`) : null),
-      el('p.hint', t('aboutText')),
-      el('p.hint', ctx.state.isFull ? t('fullModeOn') : t('fullModeHint')),
-    ),
+    el('header.card-head', aboutTitle),
+    aboutRow,
   );
 
   mount(container,

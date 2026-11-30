@@ -52,8 +52,9 @@ const zh = {
   spec: '标称',
   specTip: '厂商公布的模型上限；Antigravity 实际会在更早的位置自动压缩',
   pressure: { healthy: '充裕', elevated: '偏高', high: '紧张', overflow: '溢出' },
-  srcCheckpoint: '压缩实测',
+  srcCheckpoint: '实测',
   srcCheckpointTip: '根据该模型历史上的自动压缩点校准',
+  workspaceTip: '项目：{ws}',
   srcEffective: '宿主窗口',
   srcEffectiveTip: 'Antigravity 对该模型的已知会话窗口（不是厂商标称值）',
   srcGrowth: '动态扩容',
@@ -309,8 +310,9 @@ const en = {
   spec: 'Spec',
   specTip: 'Provider-published limit; Antigravity compacts earlier',
   pressure: { healthy: 'Healthy', elevated: 'Elevated', high: 'High', overflow: 'Overflow' },
-  srcCheckpoint: 'Calibrated',
+  srcCheckpoint: 'Measured',
   srcCheckpointTip: 'Calibrated from past automatic compactions of this model',
+  workspaceTip: 'Project: {ws}',
   srcEffective: 'Host window',
   srcEffectiveTip: 'Known Antigravity session window for this model (not the provider spec)',
   srcGrowth: 'Expanded',
@@ -762,6 +764,23 @@ function formatTokens(num) {
   return String(Math.round(num));
 }
 
+const BINARY_WINDOW_LABELS = new Map([
+  [131_072, '128K'],
+  [262_144, '256K'],
+  [524_288, '512K'],
+  [1_048_576, '1M'],
+  [2_097_152, '2M'],
+]);
+
+/** Context window ceiling always formatted in K / M (matching model specs and presets). */
+function formatCapacity(num) {
+  if (!Number.isFinite(num) || num <= 0) return '0';
+  if (BINARY_WINDOW_LABELS.has(num)) return BINARY_WINDOW_LABELS.get(num);
+  if (num >= 1_000_000) return `${trimZeros((num / 1_000_000).toFixed(2))}M`;
+  if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
+  return String(Math.round(num));
+}
+
 /** Compact Y-axis tick label without trailing `.00` zeros (e.g. `0`, `1K`, `10M`, `1.5M`). */
 function formatAxisTokens(num) {
   if (!Number.isFinite(num) || num <= 0) return '0';
@@ -911,7 +930,7 @@ function paletteColor(label, index = null) {
   return `var(--p${(idx % n) + 1})`;
 }
 
-  return { AGENT_MODEL_LABEL, CURRENCY_CODES, defaultRate, configureNumbers, formatTokens, formatAxisTokens, formatUsd, formatPercent, formatDuration, formatMs, formatClock, formatRelative, displayModel, shortModel, el, clear, $, mount, cssVar, CATEGORY_COLORS, paletteColor };
+  return { AGENT_MODEL_LABEL, CURRENCY_CODES, defaultRate, configureNumbers, formatTokens, formatCapacity, formatAxisTokens, formatUsd, formatPercent, formatDuration, formatMs, formatClock, formatRelative, displayModel, shortModel, el, clear, $, mount, cssVar, CATEGORY_COLORS, paletteColor };
   })();
   // --- charts.js
   __m["charts.js"] = (() => {
@@ -1384,7 +1403,7 @@ function growthChart(points, { width = 360, height = 140, fmt = String, capacity
 // host iframe blocks clipboard or downloads.
 const { t, fmt } = __m["i18n.js"];
 const { displayModel, el, formatTokens, formatUsd } = __m["format.js"];
-const { mdIcon } = __m["charts.js"];
+const { attachTip, mdIcon } = __m["charts.js"];
 function csvEscape(value) {
   const s = value === null || value === undefined ? '' : String(value);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -1494,11 +1513,13 @@ function download(filename, text, body, status, type = 'text/csv;charset=utf-8')
   }
 }
 
-function modalShell(title, body, status) {
+function modalShell(title, body, status, titleTip = null) {
   const close = () => backdrop.remove();
+  const heading = el(`h3${titleTip ? '.has-tip' : ''}`, title);
+  if (titleTip) attachTip(heading, titleTip);
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
+      el('header.modal-head', heading, el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));
@@ -1512,7 +1533,7 @@ async function openHandoff({ state, getJson }) {
   const convId = state.metrics?.conversationId;
   const status = el('div.export-status', { role: 'status' });
   const body = el('div.modal-body', el('p.hint', t('handoffLoading')));
-  const backdrop = modalShell(t('handoffModal'), body, status);
+  const backdrop = modalShell(t('handoffModal'), body, status, t('handoffNote'));
   backdrop.querySelector('.modal')?.classList.add('modal-wide');
   if (!convId) {
     body.replaceChildren(el('p.hint', t('handoffFailed')));
@@ -1527,7 +1548,6 @@ async function openHandoff({ state, getJson }) {
   area.value = data.markdown;
   const name = `handoff-${convId.slice(0, 8)}-${stamp()}.md`;
   body.replaceChildren(
-    el('p.hint', t('handoffNote')),
     area,
     el('div.modal-actions',
       el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
@@ -1573,8 +1593,8 @@ async function openExport({ state, getJson, onHandoff }) {
   __m["view-overview.js"] = (() => {
 // Overview tab: context ring, stat tiles, composition, subagents, speed trend.
 const { t, fmt } = __m["i18n.js"];
-const { CATEGORY_COLORS, displayModel, el, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
-const { attachTip, lineChart, mdIcon, ring, segBar, svg, waffle } = __m["charts.js"];
+const { CATEGORY_COLORS, displayModel, el, formatCapacity, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
+const { attachTip, lineChart, mdIcon, ring, segBar, waffle } = __m["charts.js"];
 const SOURCE_KEYS = {
   'checkpoint-calibrated': 'srcCheckpoint',
   'effective-model': 'srcEffective',
@@ -1594,9 +1614,14 @@ function chip(text, { tone = '', tip = null, icon = null } = {}) {
   return node;
 }
 
-function card(title, { right = null, cls = '', id = null } = {}, ...body) {
+function card(title, { right = null, cls = '', id = null, tip = null } = {}, ...body) {
+  let heading = null;
+  if (title) {
+    heading = el(`h3.card-title${tip ? '.has-tip' : ''}`, title);
+    if (tip) attachTip(heading, tip);
+  }
   return el(`section.card${cls ? `.${cls}` : ''}`, { id },
-    title || right ? el('header.card-head', title ? el('h3.card-title', title) : el('span'), right) : null,
+    heading || right ? el('header.card-head', heading || el('span'), right) : null,
     ...body);
 }
 
@@ -1651,12 +1676,18 @@ function renderHandoffButton(data, ctx) {
   if (!data.conversationId || data.conversationKind === 'agent') return null;
   const pct = data.context?.usedPercent || 0;
   const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
+  const btn = el('button.handoff-btn', {
     type: 'button',
     onclick: () => ctx.actions.openHandoff(),
   }, mdIcon('open', 14), t('handoffBtn'));
   attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
   return btn;
+}
+
+function metaItem(text, tip = null) {
+  const node = el(`span.hero-meta-item${tip ? '.has-tip' : ''}`, text);
+  if (tip) attachTip(node, tip);
+  return node;
 }
 
 function renderHero(data, width, viewCtx) {
@@ -1673,16 +1704,35 @@ function renderHero(data, width, viewCtx) {
   const srcKey = SOURCE_KEYS[model.capacitySource] || SOURCE_KEYS.default;
   const showSpec = Boolean(model.providerCapacityLabel && model.providerCapacityTokens !== ctx.totalTokens);
 
-  const chips = el('div.chip-row',
-    chip(`${t(srcKey)} · ${formatTokens(cap)}`, { tone: model.capacitySource === 'observed-floor' || model.capacitySource === 'observed-growth' ? 'info' : '', tip: t(`${srcKey}Tip`) }),
-    showSpec ? chip(`${t('spec')} ${model.providerCapacityLabel}`, { tip: t('specTip') }) : null,
-    data.workspace ? chip(data.workspace, { icon: mdIcon('folder', 13) }) : null,
-    data.conversationKind === 'agent' ? chip(t('subagent'), { tone: 'muted' }) : null,
-  );
+  const metaParts = [
+    metaItem(`${t(srcKey)} ${formatCapacity(cap)}`, `${t(`${srcKey}Tip`)}\n(${cap.toLocaleString('en-US')} tokens)`),
+  ];
+  if (showSpec) metaParts.push(metaItem(`${t('spec')} ${model.providerCapacityLabel}`, t('specTip')));
+  if (data.conversationKind === 'agent') metaParts.push(metaItem(t('subagent')));
+  const metaNodes = [];
+  metaParts.forEach((part, idx) => {
+    if (idx > 0) metaNodes.push(el('span.hero-meta-sep', '·'));
+    metaNodes.push(part);
+  });
+  const metaRow = el('div.hero-meta', ...metaNodes);
 
   const sessionTitle = data.conversationKind === 'agent'
     ? (data.rootTitle ? `${t('agentPrefix')} · ${data.rootTitle}` : null)
     : (data.title || null);
+  let titleNode = null;
+  if (sessionTitle) {
+    const titleTip = data.workspace
+      ? `${sessionTitle}\n${fmt('workspaceTip', { ws: data.workspace })}`
+      : sessionTitle;
+    titleNode = el('div.hero-title.has-tip', sessionTitle);
+    attachTip(titleNode, titleTip);
+  }
+  const modelNode = el(`div.model-name${model.inferredFromRecent || (!sessionTitle && data.workspace) ? '.has-tip' : ''}`, modelName);
+  const modelTip = [
+    model.inferredFromRecent ? t('inferredTip') : '',
+    !sessionTitle && data.workspace ? fmt('workspaceTip', { ws: data.workspace }) : '',
+  ].filter(Boolean).join('\n');
+  if (modelTip) attachTip(modelNode, modelTip);
 
   const pressureLabel = t('pressure')[pressure] || pressure;
   const main = el('div.hero-main',
@@ -1694,9 +1744,9 @@ function renderHero(data, width, viewCtx) {
       sub: pressureLabel,
     })),
     el('div.hero-info',
-      sessionTitle ? el('div.hero-title', { title: sessionTitle }, sessionTitle) : null,
-      el('div.model-name', { title: model.inferredFromRecent ? t('inferredTip') : '' }, modelName),
-      chips,
+      titleNode,
+      modelNode,
+      metaRow,
       el('div.hero-figures',
         el('div.fig', el('span.fig-label', t('used')), el('span.fig-value.num', formatTokens(ctx.usedTokens || 0))),
         el('div.fig', el('span.fig-label', t('remaining')), el('span.fig-value.num', formatTokens(ctx.remainingTokens || 0))),
@@ -1729,19 +1779,6 @@ function renderHero(data, width, viewCtx) {
 
 // ------------------------------------------------------------------ tiles
 
-function sparkline(values, { width = 120, height = 28 } = {}) {
-  const root = svg('svg', { width, height, class: 'sparkline' });
-  if (values.length < 2) return root;
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const span = Math.max(1, max - min);
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * (width - 4) + 2, height - 3 - ((v - min) / span) * (height - 6)]);
-  root.appendChild(svg('path', { d: pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' '), class: 'spark-line' }));
-  const [lx, ly] = pts[pts.length - 1];
-  root.appendChild(svg('circle', { cx: lx, cy: ly, r: 2.5, class: 'spark-dot' }));
-  return root;
-}
-
 function tile(label, value, unit, sub, extra = null, tip = null) {
   const node = el('div.tile',
     el('div.tile-label', label),
@@ -1760,12 +1797,11 @@ function renderTiles(data) {
   const comp = data.compaction || {};
   const cache = data.cache || {};
   const fmtTps = (v) => (v !== null && v !== undefined ? v.toFixed(1) : '--');
-  const series = (tps.series || []).map((s) => s.tps);
 
   const speed = tile(
     t('speed'), fmtTps(tps.recentTps), 'tok/s',
     fmt('speedSub', { latest: fmtTps(tps.latestTps), avg: fmtTps(tps.sessionTps) }),
-    sparkline(series),
+    null,
     fmt('speedTip', { n: tps.measuredStepCount || 0, total: totals.plannerSteps || 0 }),
   );
 
@@ -1872,11 +1908,11 @@ function renderComposition(data, ctx) {
   const residual = renderResidual(comp, data.contextSources);
   return card(t('composition'), {
     right: el('div.head-actions', chip(t('estimated'), { tone: 'muted', tip: t('estimatedTip') }), toggle),
+    tip: comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote')),
   },
   el('div.comp-visual', visual),
   list,
-  residual,
-  el('p.hint', comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))));
+  residual);
 }
 
 const RESIDUAL_COLORS = {
@@ -2009,9 +2045,10 @@ function renderHogs(data, ctx) {
     attachTip(row, fmt('hogTip', { step: h.stepIndex ?? '-', kind: kinds[h.kind] || h.kind, tokens: formatTokens(h.tokens), pct: h.percent }));
     return row;
   });
-  return card(t('hogsTitle'), { right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })) },
-    el('div.hog-list', rows),
-    el('p.hint', t('hogsHint')));
+  return card(t('hogsTitle'), {
+    right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })),
+    tip: t('hogsHint'),
+  }, el('div.hog-list', rows));
 }
 
 // ------------------------------------------------------------------ subagents
@@ -2066,7 +2103,8 @@ function renderTrend(data, width) {
   const vals = series.map((s) => s.tps);
   return card(t('speedTrend'), {
     right: vals.length ? el('span.muted.small.num', `${Math.min(...vals).toFixed(0)}–${Math.max(...vals).toFixed(0)} tok/s`) : null,
-  }, chartBox, el('p.hint', data.hooksActive ? t('noteHooksActive') : t('noteHooksInactive')));
+    tip: data.hooksActive ? t('noteHooksActive') : t('noteHooksInactive'),
+  }, chartBox);
 }
 
 // ------------------------------------------------------------------ entry
@@ -2233,7 +2271,9 @@ function renderTools(data, ctx) {
   const view = ctx.state.view.calls;
   const tools = data.insights?.tools || [];
   const cols = t('toolCol');
-  const head = el('header.card-head', el('h3.card-title', t('callsTitle')), viewToggle(view, ctx));
+  const title = el('h3.card-title.has-tip', t('callsTitle'));
+  attachTip(title, t('toolsHint'));
+  const head = el('header.card-head', title, viewToggle(view, ctx));
   if (!tools.length) {
     mount(ctx.container, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
     return;
@@ -2279,7 +2319,6 @@ function renderTools(data, ctx) {
       el('div.table-wrap', el('table.data-table.tools-table',
         el('thead', el('tr', th('', cols.name, false), th('calls', cols.calls), th('errors', cols.errors), th('result', cols.result), th('avg', cols.avg), th('max', cols.max))),
         el('tbody', rows))),
-      el('p.hint', t('toolsHint')),
     ));
 }
 
@@ -2434,6 +2473,8 @@ function renderCalls(container, data, ctx) {
   else if (!shown.length) tableOrEmpty = el('div.empty.empty-sm', t('noMatch'));
   else tableOrEmpty = el('div.table-wrap', el('table.data-table.calls-table', thead, tbody));
 
+  const callsHeading = el('h3.card-title.has-tip', t('callsTitle'));
+  attachTip(callsHeading, t('callsHint'));
   const growth = renderGrowth(data, ctx);
   mount(container,
     growth ? el('section.card',
@@ -2441,12 +2482,11 @@ function renderCalls(container, data, ctx) {
         el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
       growth) : null,
     el('section.card.card-flush',
-      el('header.card-head', el('h3.card-title', t('callsTitle')), el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
+      el('header.card-head', callsHeading, el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
       toolbar,
       summary,
       tableOrEmpty,
       more,
-      el('p.hint', t('callsHint')),
     ));
 }
 
@@ -2558,10 +2598,12 @@ function renderSessions(container, conversations, ctx) {
     : null;
 
   const titlesOn = ctx.state.prefs?.showConversationTitles === true;
+  const heading = el('h3.card-title.has-tip', t('sessionsTitle'));
+  attachTip(heading, titlesOn ? t('sessionsHint') : t('sessionsHintNoTitles'));
   mount(container,
     el('section.card.card-flush',
       el('header.card-head',
-        el('h3.card-title', t('sessionsTitle')),
+        heading,
         el('div.head-actions',
           !titlesOn ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.updatePreference({ showConversationTitles: true }) }, t('enableTitles')) : null,
           el('span.badge.num', String(list.length)),
@@ -2570,7 +2612,6 @@ function renderSessions(container, conversations, ctx) {
       controls,
       rows.length ? el('div.session-list', rows) : el('div.empty.empty-sm', t('noSessions')),
       more,
-      el('p.hint', titlesOn ? t('sessionsHint') : t('sessionsHintNoTitles')),
     ));
 }
 
@@ -2687,8 +2728,10 @@ function renderChart(range, ctx) {
 
   // `.usage-grid` switches to 1.5fr / 1fr at 860px; size the SVG to the main column.
   const mainColW = ctx.width >= 860 ? Math.floor((ctx.width - 12) * 0.6) : ctx.width;
+  const chartHeading = el('h3.card-title.has-tip', chartTitle(range));
+  attachTip(chartHeading, [scale === 'log' ? t('logNote') : '', t('usageHint')].filter(Boolean).join('\n'));
   return el('section.card',
-    el('header.card-head', el('h3.card-title', chartTitle(range)), controls),
+    el('header.card-head', chartHeading, controls),
     el('div.chart-box', stackedBars(bars, {
       width: Math.max(220, mainColW - 30),
       height: 160,
@@ -2696,7 +2739,6 @@ function renderChart(range, ctx) {
       fmt: formatAxisTokens,
     })),
     legend,
-    scale === 'log' ? el('p.hint', t('logNote')) : null,
   );
 }
 
@@ -2836,18 +2878,22 @@ function renderUsage(container, history, ctx) {
     rankRows(range, view.rank, ctx),
   );
 
+  const summaryNode = el('div.subhead.has-tip', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays }));
+  attachTip(summaryNode, [
+    range.ledgerConversations ? fmt('ledgerNote', { n: range.ledgerConversations }) : '',
+    t('usageHint'),
+  ].filter(Boolean).join('\n'));
+
   mount(container,
     rangeControl,
     el('div.usage-subbar',
       renderPager(range, ctx),
-      el('div.subhead', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays }))),
+      summaryNode),
     kpis,
     el('div.usage-grid',
       el('div.col-main', renderChart(range, ctx), renderHeatmap(history.heatmap, ctx)),
       el('div.col-side', rankCard),
     ),
-    range.ledgerConversations ? el('p.hint', fmt('ledgerNote', { n: range.ledgerConversations })) : null,
-    el('p.hint', t('usageHint')),
   );
 }
 
@@ -2857,8 +2903,8 @@ function renderUsage(container, history, ctx) {
   __m["view-settings.js"] = (() => {
 // Settings panel: display, context window override, in-chat hints, privacy, about.
 const { t, fmt } = __m["i18n.js"];
-const { CURRENCY_CODES, defaultRate, el, formatTokens, mount } = __m["format.js"];
-const { mdIcon } = __m["charts.js"];
+const { CURRENCY_CODES, defaultRate, el, formatCapacity, mount } = __m["format.js"];
+const { attachTip, mdIcon } = __m["charts.js"];
 function segmented(options, value, onPick) {
   return el('div.seg-control',
     ...options.map(([v, label]) => el(`button.seg-btn${value === v ? '.active' : ''}`, {
@@ -2867,8 +2913,10 @@ function segmented(options, value, onPick) {
 }
 
 function settingRow(label, control, hint = null) {
+  const labelNode = el(`div.setting-label${hint ? '.has-tip' : ''}`, label);
+  if (hint) attachTip(labelNode, hint);
   return el('div.setting',
-    el('div.setting-text', el('div.setting-label', label), hint ? el('div.setting-hint', hint) : null),
+    el('div.setting-text', labelNode),
     el('div.setting-control', control));
 }
 
@@ -2925,15 +2973,16 @@ function renderSettings(container, data, ctx) {
     settingRow(t('setNumberStyle'), segmented(Object.entries(t('numberStyles')), prefs.numberStyle || 'auto', (v) => set({ numberStyle: v }))),
   );
 
+  const windowTitle = el('h3.card-title.has-tip', t('setWindow'));
+  attachTip(windowTitle, model.key && model.key !== 'unknown'
+    ? fmt('windowNote', { model: model.matchedRule || model.name || '' })
+    : t('windowNoteUnknown'));
   const windowCard = el('section.card',
-    el('header.card-head', el('h3.card-title', t('setWindow')), el('span.muted.small', `${model.overridden ? t('windowManual') : t('windowAuto')} · ${formatTokens(model.capacityTokens || 0)}`)),
+    el('header.card-head', windowTitle, el('span.muted.small', `${model.overridden ? t('windowManual') : t('windowAuto')} · ${formatCapacity(model.capacityTokens || 0)}`)),
     el('div.preset-pills', ...presets.map((p) => el(`button.preset-pill${p.id === activePreset ? '.active' : ''}`, {
       type: 'button',
       onclick: () => set({ capacityOverride: { modelKey: model.key || 'unknown', preset: p.id } }),
     }, p.id === 'auto' ? t('autoPreset') : p.label))),
-    el('p.hint', model.key && model.key !== 'unknown'
-      ? fmt('windowNote', { model: model.matchedRule || model.name || '' })
-      : t('windowNoteUnknown')),
   );
 
   const hints = el('section.card',
@@ -2948,13 +2997,15 @@ function renderSettings(container, data, ctx) {
     settingRow(t('ledgerToggle'), toggle(prefs.keepLedger !== false, (v) => set({ keepLedger: v }), t('ledgerToggle')), t('ledgerHint')),
   );
 
+  const aboutTip = `${t('aboutText')}\n${ctx.state.isFull ? t('fullModeOn') : t('fullModeHint')}`;
+  const aboutTitle = el('h3.card-title.has-tip', t('setAbout'));
+  attachTip(aboutTitle, aboutTip);
+  const aboutRow = el('div.about.has-tip',
+    el('strong', 'AGY Context Monitor'), data?.appVersion ? el('span.muted', ` v${data.appVersion}`) : null);
+  attachTip(aboutRow, aboutTip);
   const about = el('section.card',
-    el('header.card-head', el('h3.card-title', t('setAbout'))),
-    el('div.about',
-      el('div', el('strong', 'AGY Context Monitor'), data?.appVersion ? el('span.muted', ` v${data.appVersion}`) : null),
-      el('p.hint', t('aboutText')),
-      el('p.hint', ctx.state.isFull ? t('fullModeOn') : t('fullModeHint')),
-    ),
+    el('header.card-head', aboutTitle),
+    aboutRow,
   );
 
   mount(container,
@@ -2970,7 +3021,7 @@ function renderSettings(container, data, ctx) {
   __m["main.js"] = (() => {
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
 const { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } = __m["i18n.js"];
-const { $, configureNumbers, el, formatRelative, formatTokens, mount, shortModel, AGENT_MODEL_LABEL } = __m["format.js"];
+const { $, configureNumbers, el, formatRelative, mount, AGENT_MODEL_LABEL } = __m["format.js"];
 const { hideTip } = __m["charts.js"];
 const { renderOverview, tickOverview } = __m["view-overview.js"];
 const { renderCalls } = __m["view-calls.js"];
@@ -3198,12 +3249,10 @@ function conversationLabel(conv) {
   const when = formatRelative(conv.updatedAtMs);
   if (conv.kind === 'agent') {
     const root = conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
-    const agentMod = conv.model && conv.model !== AGENT_MODEL_LABEL ? ` · ${shortModel(conv.model)}` : '';
-    return `${t('agentPrefix')} · ${root} · ${when}${agentMod}`;
+    return `${t('agentPrefix')} · ${root}${when ? ` · ${when}` : ''}`;
   }
   const title = conv.title || shortId;
-  const pct = Number.isFinite(conv.contextPercent) ? ` · ${Math.round(conv.contextPercent)}%` : '';
-  return `${isHost ? '• ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
+  return `${isHost ? '• ' : ''}${title}${when ? ` · ${when}` : ''}`;
 }
 
 function autoFollowLabel() {

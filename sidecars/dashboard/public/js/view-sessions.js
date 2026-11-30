@@ -103,10 +103,12 @@ export function renderSessions(container, conversations, ctx) {
     : null;
 
   const titlesOn = ctx.state.prefs?.showConversationTitles === true;
+  const heading = el('h3.card-title.has-tip', t('sessionsTitle'));
+  attachTip(heading, titlesOn ? t('sessionsHint') : t('sessionsHintNoTitles'));
   mount(container,
     el('section.card.card-flush',
       el('header.card-head',
-        el('h3.card-title', t('sessionsTitle')),
+        heading,
         el('div.head-actions',
           !titlesOn ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.updatePreference({ showConversationTitles: true }) }, t('enableTitles')) : null,
           el('span.badge.num', String(list.length)),
@@ -115,6 +117,5 @@ export function renderSessions(container, conversations, ctx) {
       controls,
       rows.length ? el('div.session-list', rows) : el('div.empty.empty-sm', t('noSessions')),
       more,
-      el('p.hint', titlesOn ? t('sessionsHint') : t('sessionsHintNoTitles')),
     ));
 }

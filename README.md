@@ -105,6 +105,12 @@ npm start
 
 ## Changelog
 
+### 1.5.1
+- Declutter & minimal hierarchy:
+  - Conversation selector options now show only title and relative time.
+  - Hero card displays unboxed inline window metadata in `K / M` units (`Measured 512K · Spec 1M`), moves workspace folder info into the session-title hover tooltip, softens the `Generate handoff brief` button to a calm neutral outlined style, and removes the redundant speed sparkline from the KPI sheet.
+  - Moved static explanatory footers and setting hints across Overview, Calls, Sessions, Usage, Settings, and Handoff modal into hover tooltips on their card titles / setting labels.
+
 ### 1.5.0
 - Visual redesign to authentic **Material Design 2** (zero dependencies):
   - Full-bleed sticky App Bar with borderless circular state-layer icon buttons and flat MD2 underline primary tabs (fixed-width left-aligned on `/full`, full-width on narrow side panes).

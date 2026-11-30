@@ -137,7 +137,9 @@ function renderTools(data, ctx) {
   const view = ctx.state.view.calls;
   const tools = data.insights?.tools || [];
   const cols = t('toolCol');
-  const head = el('header.card-head', el('h3.card-title', t('callsTitle')), viewToggle(view, ctx));
+  const title = el('h3.card-title.has-tip', t('callsTitle'));
+  attachTip(title, t('toolsHint'));
+  const head = el('header.card-head', title, viewToggle(view, ctx));
   if (!tools.length) {
     mount(ctx.container, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
     return;
@@ -183,7 +185,6 @@ function renderTools(data, ctx) {
       el('div.table-wrap', el('table.data-table.tools-table',
         el('thead', el('tr', th('', cols.name, false), th('calls', cols.calls), th('errors', cols.errors), th('result', cols.result), th('avg', cols.avg), th('max', cols.max))),
         el('tbody', rows))),
-      el('p.hint', t('toolsHint')),
     ));
 }
 
@@ -338,6 +339,8 @@ export function renderCalls(container, data, ctx) {
   else if (!shown.length) tableOrEmpty = el('div.empty.empty-sm', t('noMatch'));
   else tableOrEmpty = el('div.table-wrap', el('table.data-table.calls-table', thead, tbody));
 
+  const callsHeading = el('h3.card-title.has-tip', t('callsTitle'));
+  attachTip(callsHeading, t('callsHint'));
   const growth = renderGrowth(data, ctx);
   mount(container,
     growth ? el('section.card',
@@ -345,11 +348,10 @@ export function renderCalls(container, data, ctx) {
         el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
       growth) : null,
     el('section.card.card-flush',
-      el('header.card-head', el('h3.card-title', t('callsTitle')), el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
+      el('header.card-head', callsHeading, el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
       toolbar,
       summary,
       tableOrEmpty,
       more,
-      el('p.hint', t('callsHint')),
     ));
 }

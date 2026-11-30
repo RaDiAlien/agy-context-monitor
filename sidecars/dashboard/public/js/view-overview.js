@@ -1,9 +1,9 @@
 // Overview tab: context ring, stat tiles, composition, subagents, speed trend.
 import { t, fmt } from './i18n.js';
 import {
-  CATEGORY_COLORS, displayModel, el, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel,
+  CATEGORY_COLORS, displayModel, el, formatCapacity, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel,
 } from './format.js';
-import { attachTip, lineChart, mdIcon, ring, segBar, svg, waffle } from './charts.js';
+import { attachTip, lineChart, mdIcon, ring, segBar, waffle } from './charts.js';
 
 const SOURCE_KEYS = {
   'checkpoint-calibrated': 'srcCheckpoint',
@@ -24,9 +24,14 @@ function chip(text, { tone = '', tip = null, icon = null } = {}) {
   return node;
 }
 
-function card(title, { right = null, cls = '', id = null } = {}, ...body) {
+function card(title, { right = null, cls = '', id = null, tip = null } = {}, ...body) {
+  let heading = null;
+  if (title) {
+    heading = el(`h3.card-title${tip ? '.has-tip' : ''}`, title);
+    if (tip) attachTip(heading, tip);
+  }
   return el(`section.card${cls ? `.${cls}` : ''}`, { id },
-    title || right ? el('header.card-head', title ? el('h3.card-title', title) : el('span'), right) : null,
+    heading || right ? el('header.card-head', heading || el('span'), right) : null,
     ...body);
 }
 
@@ -81,12 +86,18 @@ function renderHandoffButton(data, ctx) {
   if (!data.conversationId || data.conversationKind === 'agent') return null;
   const pct = data.context?.usedPercent || 0;
   const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
+  const btn = el('button.handoff-btn', {
     type: 'button',
     onclick: () => ctx.actions.openHandoff(),
   }, mdIcon('open', 14), t('handoffBtn'));
   attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
   return btn;
+}
+
+function metaItem(text, tip = null) {
+  const node = el(`span.hero-meta-item${tip ? '.has-tip' : ''}`, text);
+  if (tip) attachTip(node, tip);
+  return node;
 }
 
 function renderHero(data, width, viewCtx) {
@@ -103,16 +114,35 @@ function renderHero(data, width, viewCtx) {
   const srcKey = SOURCE_KEYS[model.capacitySource] || SOURCE_KEYS.default;
   const showSpec = Boolean(model.providerCapacityLabel && model.providerCapacityTokens !== ctx.totalTokens);
 
-  const chips = el('div.chip-row',
-    chip(`${t(srcKey)} · ${formatTokens(cap)}`, { tone: model.capacitySource === 'observed-floor' || model.capacitySource === 'observed-growth' ? 'info' : '', tip: t(`${srcKey}Tip`) }),
-    showSpec ? chip(`${t('spec')} ${model.providerCapacityLabel}`, { tip: t('specTip') }) : null,
-    data.workspace ? chip(data.workspace, { icon: mdIcon('folder', 13) }) : null,
-    data.conversationKind === 'agent' ? chip(t('subagent'), { tone: 'muted' }) : null,
-  );
+  const metaParts = [
+    metaItem(`${t(srcKey)} ${formatCapacity(cap)}`, `${t(`${srcKey}Tip`)}\n(${cap.toLocaleString('en-US')} tokens)`),
+  ];
+  if (showSpec) metaParts.push(metaItem(`${t('spec')} ${model.providerCapacityLabel}`, t('specTip')));
+  if (data.conversationKind === 'agent') metaParts.push(metaItem(t('subagent')));
+  const metaNodes = [];
+  metaParts.forEach((part, idx) => {
+    if (idx > 0) metaNodes.push(el('span.hero-meta-sep', '·'));
+    metaNodes.push(part);
+  });
+  const metaRow = el('div.hero-meta', ...metaNodes);
 
   const sessionTitle = data.conversationKind === 'agent'
     ? (data.rootTitle ? `${t('agentPrefix')} · ${data.rootTitle}` : null)
     : (data.title || null);
+  let titleNode = null;
+  if (sessionTitle) {
+    const titleTip = data.workspace
+      ? `${sessionTitle}\n${fmt('workspaceTip', { ws: data.workspace })}`
+      : sessionTitle;
+    titleNode = el('div.hero-title.has-tip', sessionTitle);
+    attachTip(titleNode, titleTip);
+  }
+  const modelNode = el(`div.model-name${model.inferredFromRecent || (!sessionTitle && data.workspace) ? '.has-tip' : ''}`, modelName);
+  const modelTip = [
+    model.inferredFromRecent ? t('inferredTip') : '',
+    !sessionTitle && data.workspace ? fmt('workspaceTip', { ws: data.workspace }) : '',
+  ].filter(Boolean).join('\n');
+  if (modelTip) attachTip(modelNode, modelTip);
 
   const pressureLabel = t('pressure')[pressure] || pressure;
   const main = el('div.hero-main',
@@ -124,9 +154,9 @@ function renderHero(data, width, viewCtx) {
       sub: pressureLabel,
     })),
     el('div.hero-info',
-      sessionTitle ? el('div.hero-title', { title: sessionTitle }, sessionTitle) : null,
-      el('div.model-name', { title: model.inferredFromRecent ? t('inferredTip') : '' }, modelName),
-      chips,
+      titleNode,
+      modelNode,
+      metaRow,
       el('div.hero-figures',
         el('div.fig', el('span.fig-label', t('used')), el('span.fig-value.num', formatTokens(ctx.usedTokens || 0))),
         el('div.fig', el('span.fig-label', t('remaining')), el('span.fig-value.num', formatTokens(ctx.remainingTokens || 0))),
@@ -159,19 +189,6 @@ function renderHero(data, width, viewCtx) {
 
 // ------------------------------------------------------------------ tiles
 
-function sparkline(values, { width = 120, height = 28 } = {}) {
-  const root = svg('svg', { width, height, class: 'sparkline' });
-  if (values.length < 2) return root;
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const span = Math.max(1, max - min);
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * (width - 4) + 2, height - 3 - ((v - min) / span) * (height - 6)]);
-  root.appendChild(svg('path', { d: pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' '), class: 'spark-line' }));
-  const [lx, ly] = pts[pts.length - 1];
-  root.appendChild(svg('circle', { cx: lx, cy: ly, r: 2.5, class: 'spark-dot' }));
-  return root;
-}
-
 function tile(label, value, unit, sub, extra = null, tip = null) {
   const node = el('div.tile',
     el('div.tile-label', label),
@@ -190,12 +207,11 @@ function renderTiles(data) {
   const comp = data.compaction || {};
   const cache = data.cache || {};
   const fmtTps = (v) => (v !== null && v !== undefined ? v.toFixed(1) : '--');
-  const series = (tps.series || []).map((s) => s.tps);
 
   const speed = tile(
     t('speed'), fmtTps(tps.recentTps), 'tok/s',
     fmt('speedSub', { latest: fmtTps(tps.latestTps), avg: fmtTps(tps.sessionTps) }),
-    sparkline(series),
+    null,
     fmt('speedTip', { n: tps.measuredStepCount || 0, total: totals.plannerSteps || 0 }),
   );
 
@@ -302,11 +318,11 @@ function renderComposition(data, ctx) {
   const residual = renderResidual(comp, data.contextSources);
   return card(t('composition'), {
     right: el('div.head-actions', chip(t('estimated'), { tone: 'muted', tip: t('estimatedTip') }), toggle),
+    tip: comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote')),
   },
   el('div.comp-visual', visual),
   list,
-  residual,
-  el('p.hint', comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))));
+  residual);
 }
 
 const RESIDUAL_COLORS = {
@@ -439,9 +455,10 @@ function renderHogs(data, ctx) {
     attachTip(row, fmt('hogTip', { step: h.stepIndex ?? '-', kind: kinds[h.kind] || h.kind, tokens: formatTokens(h.tokens), pct: h.percent }));
     return row;
   });
-  return card(t('hogsTitle'), { right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })) },
-    el('div.hog-list', rows),
-    el('p.hint', t('hogsHint')));
+  return card(t('hogsTitle'), {
+    right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })),
+    tip: t('hogsHint'),
+  }, el('div.hog-list', rows));
 }
 
 // ------------------------------------------------------------------ subagents
@@ -496,7 +513,8 @@ function renderTrend(data, width) {
   const vals = series.map((s) => s.tps);
   return card(t('speedTrend'), {
     right: vals.length ? el('span.muted.small.num', `${Math.min(...vals).toFixed(0)}–${Math.max(...vals).toFixed(0)} tok/s`) : null,
-  }, chartBox, el('p.hint', data.hooksActive ? t('noteHooksActive') : t('noteHooksInactive')));
+    tip: data.hooksActive ? t('noteHooksActive') : t('noteHooksInactive'),
+  }, chartBox);
 }
 
 // ------------------------------------------------------------------ entry

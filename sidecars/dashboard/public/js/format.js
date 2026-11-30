@@ -49,6 +49,23 @@ export function formatTokens(num) {
   return String(Math.round(num));
 }
 
+const BINARY_WINDOW_LABELS = new Map([
+  [131_072, '128K'],
+  [262_144, '256K'],
+  [524_288, '512K'],
+  [1_048_576, '1M'],
+  [2_097_152, '2M'],
+]);
+
+/** Context window ceiling always formatted in K / M (matching model specs and presets). */
+export function formatCapacity(num) {
+  if (!Number.isFinite(num) || num <= 0) return '0';
+  if (BINARY_WINDOW_LABELS.has(num)) return BINARY_WINDOW_LABELS.get(num);
+  if (num >= 1_000_000) return `${trimZeros((num / 1_000_000).toFixed(2))}M`;
+  if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
+  return String(Math.round(num));
+}
+
 /** Compact Y-axis tick label without trailing `.00` zeros (e.g. `0`, `1K`, `10M`, `1.5M`). */
 export function formatAxisTokens(num) {
   if (!Number.isFinite(num) || num <= 0) return '0';

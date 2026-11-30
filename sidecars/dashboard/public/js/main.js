@@ -1,6 +1,6 @@
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
 import { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } from './i18n.js';
-import { $, configureNumbers, el, formatRelative, formatTokens, mount, shortModel, AGENT_MODEL_LABEL } from './format.js';
+import { $, configureNumbers, el, formatRelative, mount, AGENT_MODEL_LABEL } from './format.js';
 import { hideTip } from './charts.js';
 import { renderOverview, tickOverview } from './view-overview.js';
 import { renderCalls } from './view-calls.js';
@@ -229,12 +229,10 @@ function conversationLabel(conv) {
   const when = formatRelative(conv.updatedAtMs);
   if (conv.kind === 'agent') {
     const root = conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
-    const agentMod = conv.model && conv.model !== AGENT_MODEL_LABEL ? ` · ${shortModel(conv.model)}` : '';
-    return `${t('agentPrefix')} · ${root} · ${when}${agentMod}`;
+    return `${t('agentPrefix')} · ${root}${when ? ` · ${when}` : ''}`;
   }
   const title = conv.title || shortId;
-  const pct = Number.isFinite(conv.contextPercent) ? ` · ${Math.round(conv.contextPercent)}%` : '';
-  return `${isHost ? '• ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
+  return `${isHost ? '• ' : ''}${title}${when ? ` · ${when}` : ''}`;
 }
 
 function autoFollowLabel() {
