@@ -1,7 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 
 export const MAX_BODY_BYTES = 16 * 1024;
-const STATIC_PATHS = new Set(['/', '/styles.css', '/app.js', '/logo.svg', '/preload.js']);
+const STATIC_PATHS = new Set(['/', '/full', '/styles.css', '/app.js', '/logo.svg', '/preload.js']);
+// Browser ES modules (code only, no telemetry). Module requests cannot carry the token header.
+const STATIC_MODULE_RE = /^\/js\/[a-z0-9][a-z0-9-]{0,40}\.js$/;
 
 function equalToken(provided, expected) {
   if (typeof provided !== 'string' || provided.length > 512) return false;
@@ -35,7 +37,7 @@ export function checkRequest(req, { token, port, standalone }) {
     }
   }
 
-  const isStatic = req.method === 'GET' && STATIC_PATHS.has(url.pathname);
+  const isStatic = req.method === 'GET' && (STATIC_PATHS.has(url.pathname) || STATIC_MODULE_RE.test(url.pathname));
   if (!isStatic && !equalToken(req.headers['x-sidecar-token'], token)) {
     return { status: 401, error: 'unauthorized' };
   }

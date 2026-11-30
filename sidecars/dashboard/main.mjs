@@ -87,6 +87,14 @@ function loadStaticFile(baseDir, filename, contentType, extraHeaders = {}) {
   };
 }
 
+const APP_VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf8')).version || null;
+  } catch {
+    return null;
+  }
+})();
+
 const MODULE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,40}\.js$/;
 const MAX_SUBAGENT_MEMBERS = 40;
 
@@ -181,6 +189,7 @@ export function createDashboardService({ env = process.env } = {}) {
           ...empty,
           preferences: prefs,
           capacityPresets: CAPACITY_PRESETS,
+          appVersion: APP_VERSION,
         });
       }
 
@@ -236,6 +245,7 @@ export function createDashboardService({ env = process.env } = {}) {
         ...metrics,
         preferences: prefs,
         capacityPresets: CAPACITY_PRESETS,
+        appVersion: APP_VERSION,
       });
     },
 

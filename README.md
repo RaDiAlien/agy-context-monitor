@@ -6,8 +6,8 @@ Clean, zero-dependency, maintainable context-window and observed TPS monitor plu
 
 Unlike DOM-injection or internal Language Server RPC probing tools (`app.asar` patching / `DevToolsActivePort` / undocumented gRPC endpoints), **AGY Context Monitor** uses exclusively documented Antigravity 2.x plugin interfaces:
 
-1. **Plugin, Auxiliary Sidecar UI & Bundled Skill** (`plugin.json` + `sidecars/dashboard/sidecar.json` + `skills/context-monitor/SKILL.md` + `sidecar_sdk`):
-   Renders inside Antigravity's native auxiliary side pane (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`), supports one-click conversation jump (`window.sidecar.ui.toggleConversation`), and ships a native `context-monitor` skill backing its `suggestedPrompts`. The dashboard does not expose agent send-message or new-conversation APIs. `allows_user_interactions: false` is an agent setting, not a filesystem read-only sandbox: the Node process reads transcripts and writes its own plugin data.
+1. **Plugin, Dual-Entry Sidecar UI & Bundled Skill** (`plugin.json` + `sidecars/dashboard/sidecar.json` + `skills/context-monitor/SKILL.md` + `sidecar_sdk`):
+   Renders in both Antigravity's native auxiliary side pane (`SIDECAR_UI_ENTRYPOINT_AUX_PANE` at `/`) and full-page sidebar view (`SIDECAR_UI_ENTRYPOINT_SIDEBAR` at `/full`), supports one-click conversation jump (`window.sidecar.ui.toggleConversation`), and ships a native `context-monitor` skill backing its `suggestedPrompts`. The dashboard does not expose agent send-message or new-conversation APIs. `allows_user_interactions: false` is an agent setting, not a filesystem read-only sandbox: the Node process reads transcripts and writes its own plugin data.
 2. **Multi-Surface Session Transcript Telemetry** (`~/.gemini/{antigravity,antigravity-ide,antigravity-cli}/brain/<conversationId>/.system_generated/logs/transcript.jsonl`):
    Reads documented token accounting (`input_tokens`, `cache_read_tokens`, `output_tokens`), step status, `CHECKPOINT` compaction summaries, tool call counts, `<USER_SETTINGS_CHANGE>` model switches, and subagent/swarm `sender=<uuid>` parent links across Desktop, IDE, and CLI surfaces.
    - `contextUsedTokens = input_tokens + cache_read_tokens + output_tokens` (uncached input + cached prompt prefix + retained step output)
@@ -38,12 +38,13 @@ These controls protect the dashboard's HTTP boundary and accidental cleanup. The
 
 | Feature | Behaviour |
 |---|---|
-| **Model name** | Transcript `Model Selection` switches first (exact display names). Hook model ids are prettified fallbacks (`claude-opus-5-5-high` → `Claude Opus 5.5 (High)`), ignoring internal worker ids (`*-worker-*`, `*-agy`). Unswitched user sessions inherit the global selection at start ("inferred"). |
-| **Compaction & Forecast** | Manual `/compact` checkpoints are separated and never calibrate `Auto` capacity. Forecasts remaining turns & model calls before auto-compaction from recent context growth. |
-| **Cache busts & API savings** | Flags non-compaction prompt cache drops (`⚡`: `ttl-expired` after >5m idle, `model-switch`, `prefix-invalidated`) and estimates equivalent USD cost + prompt-cache savings. |
-| **Subagent & Swarm attribution** | Breaks down subagents and Swarm workers into their **actual models** using 1) hook runtime `model` logs, 2) parent `swarm` (`add`/`model`/`status`) `model_display_name` metadata, and 3) parent `invoke_subagent` `Model` (`inherit` / `flash` / `pro`), while also rolling child calls & tokens up onto the root user session (`↳` call count shown in "By model"). |
-| **Auto-follow & Jump** | Supports `⚡ Follow newest conversation` inside both standalone browser and embedded Aux Pane, plus one-click `↗ Open` (`toggleConversation`) to jump to any inspected session. |
-| **Multi-surface & Workspaces** | Aggregates 30-day usage across `antigravity` (Desktop), `antigravity-ide` (IDE), and `antigravity-cli` (CLI), broken down by model and workspace folder. |
+| **Overview & Context Ring** | Pressure-graded donut gauge (`<65%` healthy · `65–79%` elevated · `≥80%` high · `>100%` overflow), 4 live KPI tiles (speed sparkline, prompt cache + live 5-min TTL countdown, session usage/cost, compactions), and speed trend chart with axes & hover tooltips. |
+| **Context Composition** | Estimates current context split since the latest `CHECKPOINT` across user messages, assistant replies, current-turn thinking, tool calls, tool results, system messages, compaction summary, and residual system/tool/MCP overhead; switchable between stacked bar and 100-cell grid. |
+| **Model & Window Calibration** | Uses per-step `PLANNER_RESPONSE.model` first, falling back to `Model Selection` switches, prettified hook ids, and global selection timeline. `Auto` mode calibrates from real `CHECKPOINT` triggers and cross-session `observed-floor` ceilings when a model runs past a nominal host limit without compacting. |
+| **Calls Tab** | Sortable, filterable (`All` / `Tools` / `Cache bust` / `Slow` / `Low cache`) model-call table with sticky headers, turn separators, highlighted auto/manual compaction rows, per-step model and estimated USD cost. |
+| **Sessions & Subagents** | Dedicated **Sessions** tab (filter Mine / Subagents / All, sort by recency / context % / tokens / cost) plus a live **Subagents / Swarm** member panel on Overview with per-member cost share, inspect, and `↗ Open` jump. |
+| **Usage Analytics & Export** | Range selector (`Today` hourly, `7d`, `14d`, `30d`, `90d`), stacked bar chart with **Linear / Log** scale and optional cache-reads series, 26-week calendar heatmap, Model / Project / Session / Client rankings, and one-click **Markdown** copy + **CSV** downloads. |
+| **Settings & Full-Page View** | Dedicated Settings panel (language, Host/Light/Dark theme, S/M/L text size, chart scale, per-model window override, in-chat 0-token hint toggles, opt-in titles) and responsive wide-screen layout at `/full`. |
 
 ## Directory Layout
 
@@ -59,16 +60,19 @@ agy-context-monitor/
 │   ├── SKILL.md                     # Native skill backing suggestedPrompts & telemetry queries
 │   └── scripts/query.mjs            # Direct CLI query helper over calibrated metrics/rollup
 ├── sidecars/dashboard/
-│   ├── sidecar.json                 # Read-only Aux-pane sidecar registration
+│   ├── sidecar.json                 # Dual-entry Aux-pane (`/`) + Sidebar (`/full`) registration
 │   ├── main.mjs                     # SidecarApp / 127.0.0.1 standalone server
 │   ├── lib/
 │   │   ├── paths.mjs                # Multi-surface AppData / workspace sanitizer / UUID validation
 │   │   ├── models.mjs               # Model capacity rules, pricing tiers, switch parser
 │   │   ├── transcript.mjs           # Mtime/size cached JSONL parser & hook pairing
+│   │   ├── composition.mjs          # Transient context composition estimator (no text retained)
 │   │   ├── metrics.mjs              # Context, cache bust, cost, subagent & TPS metrics
-│   │   ├── usage-rollup.mjs         # Incremental UTC+8 30-day, model, workspace & surface rollup
-│   │   └── preferences.mjs          # Persisted window overrides, locale & chat-hint toggles
-│   └── public/                      # CSP-strict zero-dependency web dashboard
+│   │   ├── usage-rollup.mjs         # Incremental UTC+8 range, hourly, heatmap & ranking rollup
+│   │   ├── preferences.mjs          # Persisted theme, font, scale, overrides & hint toggles (v5)
+│   │   ├── http-security.mjs        # Token auth, Host/Origin/Fetch-Metadata & body bounds
+│   │   └── storage.mjs              # Private 0700/0600 directory marker & symlink guards
+│   └── public/                      # CSP-strict zero-dependency modular web dashboard (`js/*`)
 ├── scripts/install.mjs              # Install / uninstall / status utility
 └── tests/                           # Node native test runner suite
 ```
@@ -95,6 +99,14 @@ npm start
 ```
 
 ## Changelog
+
+### 1.3.0
+- UI redesign: modular zero-dependency dashboard (`Overview`, `Calls`, `Sessions`, `Usage`, `Settings`) with container-query responsive layouts for narrow side panes and wide `/full` sidebar views (`SIDECAR_UI_ENTRYPOINT_SIDEBAR`).
+- Overview: pressure-graded context ring (`<65%` / `65–79%` / `≥80%` / `>100%`), live 5-minute prompt-cache TTL countdown, estimated context composition breakdown (bar & 100-cell grid), subagent/swarm member panel, and axis-labeled speed trend chart with hover tooltips.
+- Calls: sortable sticky table, filter chips (`Tools`, `Cache bust`, `Slow`, `Low cache`), turn dividers, highlighted compaction rows, per-step model and estimated cost.
+- Usage: range switcher (`Today` hourly, `7d`, `14d`, `30d`, `90d`), stacked bar chart with **Linear / Log** scale and optional cache-reads series, 26-week calendar heatmap, Model / Project / Session / Client rankings, and Markdown / CSV export.
+- Data accuracy: authoritative per-step `PLANNER_RESPONSE.model` parsing and cross-session `observed-floor` window calibration so models running past a nominal limit without compacting no longer falsely report 100% overflow.
+- Preferences v5: persisted `theme` (`auto`/`light`/`dark`), `fontScale` (`sm`/`md`/`lg`), `chartScale` (`linear`/`log`), and `historyRange`.
 
 ### 1.2.2
 - Fix: model-switch parsing dropped the first selection of every conversation (`from None to X`), so sessions without hook data showed as `Unknown`.
