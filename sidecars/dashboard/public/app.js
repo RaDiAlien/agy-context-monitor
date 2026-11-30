@@ -22,8 +22,8 @@ const zh = {
   tabCalls: '调用',
   tabSessions: '会话',
   tabUsage: '统计',
-  autoFollow: '⚡ 自动跟随最新会话',
-  autoFollowWithTitle: '⚡ 自动跟随 · {title}',
+  autoFollow: '自动跟随最新会话',
+  autoFollowWithTitle: '自动跟随 · {title}',
   groupMine: '我的会话',
   groupAgents: '子代理 / 后台任务',
   agentPrefix: '↳ 子代理',
@@ -143,7 +143,7 @@ const zh = {
   callsTitle: '每次模型调用',
   filters: { all: '全部', tools: '工具', bust: '缓存失效', slow: '偏慢', lowCache: '低缓存' },
   medianTps: '中位速率 {v} tok/s',
-  bustCount: '⚡ {n} 次缓存失效',
+  bustCount: '{n} 次缓存失效',
   colModel: '模型',
   colContext: '上下文',
   colCache: '缓存',
@@ -165,7 +165,7 @@ const zh = {
   compactRow: '{from} → 摘要 {to}',
   showMore: '再显示 {n} 条',
   noSteps: '暂无模型响应步骤',
-  callsHint: '一次调用 = 模型生成一次回复（含一轮工具调用）。🔧 工具调用，⚡ 缓存失效；“偏慢”= 低于中位速率的 60%。点击表头排序。',
+  callsHint: '一次调用 = 模型生成一次回复（含一轮工具调用）；“偏慢”指低于中位速率的 60%。点击表头可排序。',
 
   // sessions
   sessionsTitle: '会话',
@@ -280,8 +280,8 @@ const en = {
   tabCalls: 'Calls',
   tabSessions: 'Sessions',
   tabUsage: 'Usage',
-  autoFollow: '⚡ Follow newest conversation',
-  autoFollowWithTitle: '⚡ Auto-follow · {title}',
+  autoFollow: 'Follow newest conversation',
+  autoFollowWithTitle: 'Auto-follow · {title}',
   groupMine: 'My conversations',
   groupAgents: 'Subagents / background',
   agentPrefix: '↳ Subagent',
@@ -395,7 +395,7 @@ const en = {
   callsTitle: 'Model calls',
   filters: { all: 'All', tools: 'Tools', bust: 'Cache bust', slow: 'Slow', lowCache: 'Low cache' },
   medianTps: 'median {v} tok/s',
-  bustCount: '⚡ {n} cache busts',
+  bustCount: '{n} cache busts',
   colModel: 'Model',
   colContext: 'Context',
   colCache: 'Cache',
@@ -417,7 +417,7 @@ const en = {
   compactRow: '{from} → summary {to}',
   showMore: 'Show {n} more',
   noSteps: 'No model responses yet',
-  callsHint: 'One call = one model response (incl. one round of tool calls). 🔧 tools, ⚡ cache bust; "Slow" = below 60% of the median speed. Click a header to sort.',
+  callsHint: 'One call = one model response (incl. one round of tool calls); "Slow" = below 60% of the median speed. Click a header to sort.',
 
   sessionsTitle: 'Sessions',
   sessionKinds: { user: 'Mine', agent: 'Subagents', all: 'All' },
@@ -931,6 +931,38 @@ function svg(tag, attrs = {}, ...children) {
   return node;
 }
 
+// Material Design 2 (24dp grid) icon paths.
+const MD_PATHS = {
+  folder: 'M9.17 6l2 2H20v10H4V6h5.17M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
+  schedule: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
+  bolt: 'M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z',
+  error: 'M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z',
+  build: 'M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z',
+  person: 'M12 6c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2m0 10c2.7 0 5.8 1.29 6 2H6c.23-.72 3.31-2 6-2m0-12C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 10c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  spark: 'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  compress: 'M4 9h16v2H4V9zm12-5h-3V1h-2v3H8l4 4 4-4zM8 19h3v3h2v-3h3l-4-4-4 4zm-4-7h16v2H4v-2z',
+  cold: 'M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5-4-4V4h8v3.5l-4 4z',
+  archive: 'M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-1 18H5V9h14v11zm1-13H4V4h16v3zM9 12h6v2H9v-2z',
+  open: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
+  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+  download: 'M18 15v3H6v-3H4v3c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-3h-2zm-1-4-1.41-1.41L13 12.17V4h-2v8.17L8.41 9.59 7 11l5 5 5-5z',
+  table: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 2v3H5V5h14zm0 5v4H5v-4h14zM5 19v-3h14v3H5z',
+  chart: 'M4 9h4v11H4zm12 4h4v7h-4zm-6-9h4v16h-4z',
+  close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+  chevronLeft: 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z',
+  chevronRight: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  star: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
+  subagent: 'M19 15l-6 6-1.42-1.42L15.17 16H4V4h2v10h9.17l-3.59-3.58L13 9l6 6z',
+};
+
+function mdIcon(name, size = 14) {
+  const d = MD_PATHS[name];
+  if (!d) return null;
+  return svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'currentColor', class: 'md-icon', 'aria-hidden': 'true' }, svg('path', { d }));
+}
+
 // ------------------------------------------------------------------ tooltip
 
 let tipNode = null;
@@ -980,7 +1012,7 @@ function hideTip() {
 /**
  * Donut gauge. `percent` may exceed 100 (overflow is drawn as a full ring in the crit color).
  */
-function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 10, center = '', sub = '' }) {
+function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8, center = '', sub = '' }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, percent));
@@ -1344,7 +1376,7 @@ function growthChart(points, { width = 360, height = 140, fmt = String, capacity
   return root;
 }
 
-  return { svg, attachTip, hideTip, ring, segBar, lineChart, stackedBars, heatmap, waffle, growthChart };
+  return { svg, mdIcon, attachTip, hideTip, ring, segBar, lineChart, stackedBars, heatmap, waffle, growthChart };
   })();
   // --- export.js
   __m["export.js"] = (() => {
@@ -1352,6 +1384,7 @@ function growthChart(points, { width = 360, height = 140, fmt = String, capacity
 // host iframe blocks clipboard or downloads.
 const { t, fmt } = __m["i18n.js"];
 const { displayModel, el, formatTokens, formatUsd } = __m["format.js"];
+const { mdIcon } = __m["charts.js"];
 function csvEscape(value) {
   const s = value === null || value === undefined ? '' : String(value);
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -1465,7 +1498,7 @@ function modalShell(title, body, status) {
   const close = () => backdrop.remove();
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, '✕')),
+      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));
@@ -1497,8 +1530,8 @@ async function openHandoff({ state, getJson }) {
     el('p.hint', t('handoffNote')),
     area,
     el('div.modal-actions',
-      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, `📋 ${t('handoffCopy')}`),
-      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, `⬇ ${t('handoffDownload')}`)),
+      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
+      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
   );
 }
 
@@ -1512,21 +1545,21 @@ async function openExport({ state, getJson, onHandoff }) {
   const status = el('div.export-status', { role: 'status' });
   const body = el('div.modal-body');
   const close = () => backdrop.remove();
-  const option = (icon, title, desc, run) => el('button.export-option', { type: 'button', onclick: run },
-    el('span.export-icon', icon), el('span.export-text-wrap', el('strong', title), el('span.muted.small', desc)));
+  const option = (iconName, title, desc, run) => el('button.export-option', { type: 'button', onclick: run },
+    el('span.export-icon', mdIcon(iconName, 18)), el('span.export-text-wrap', el('strong', title), el('span.muted.small', desc)));
   if (state.metrics?.conversationId && onHandoff) {
-    body.append(option('🧳', t('exportHandoff'), t('exportHandoffDesc'), () => onHandoff()));
+    body.append(option('open', t('exportHandoff'), t('exportHandoffDesc'), () => onHandoff()));
   }
   body.append(
-    option('📋', t('exportMd'), t('exportMdDesc'), () => copyText(buildMarkdown(state), body, status)),
-    option('🧾', t('exportCalls'), fmt('exportCallsDesc', { n: state.metrics?.steps?.length || 0 }),
+    option('copy', t('exportMd'), t('exportMdDesc'), () => copyText(buildMarkdown(state), body, status)),
+    option('table', t('exportCalls'), fmt('exportCallsDesc', { n: state.metrics?.steps?.length || 0 }),
       () => download(`agy-calls-${(state.metrics?.conversationId || 'none').slice(0, 8)}-${stamp()}.csv`, callsCsv(state), body, status)),
-    option('📊', t('exportUsage'), fmt('exportUsageDesc', { range: t('ranges')[state.historyRange] }),
+    option('chart', t('exportUsage'), fmt('exportUsageDesc', { range: t('ranges')[state.historyRange] }),
       () => download(`agy-usage-${state.historyRange}d-${stamp()}.csv`, usageCsv(state), body, status)),
   );
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('export') },
-      el('header.modal-head', el('h3', t('export')), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, '✕')),
+      el('header.modal-head', el('h3', t('export')), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));
@@ -1541,7 +1574,7 @@ async function openExport({ state, getJson, onHandoff }) {
 // Overview tab: context ring, stat tiles, composition, subagents, speed trend.
 const { t, fmt } = __m["i18n.js"];
 const { CATEGORY_COLORS, displayModel, el, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
-const { attachTip, lineChart, ring, segBar, svg, waffle } = __m["charts.js"];
+const { attachTip, lineChart, mdIcon, ring, segBar, svg, waffle } = __m["charts.js"];
 const SOURCE_KEYS = {
   'checkpoint-calibrated': 'srcCheckpoint',
   'effective-model': 'srcEffective',
@@ -1585,7 +1618,7 @@ function heroAlert(data) {
   if (ctx.switchPending) return el('div.banner', t('alertSwitch'));
   if (ctx.justCompacted) return el('div.banner', t('alertCompacted'));
   if (ctx.lastStepCacheBust) {
-    return el('div.banner.banner-warn', `⚡ ${t('bust')[ctx.lastStepCacheBust] || ctx.lastStepCacheBust}`);
+    return el('div.banner.banner-warn', mdIcon('bolt', 15), t('bust')[ctx.lastStepCacheBust] || ctx.lastStepCacheBust);
   }
   return null;
 }
@@ -1607,7 +1640,7 @@ function forecastText(data) {
   } else {
     text = fmt('forecastSteps', { steps: capN(steps) });
   }
-  const node = el('div.forecast', el('span.forecast-icon', '⏳'), text);
+  const node = el('div.forecast', el('span.forecast-icon', mdIcon('schedule', 14)), text);
   attachTip(node, fmt('forecastTip', {
     step: formatTokens(f.avgGrowthPerStep || 0), turn: formatTokens(f.avgGrowthPerTurn || 0), ns: f.sampleSteps || 0, nt: f.sampleTurns || 0,
   }));
@@ -1618,23 +1651,10 @@ function renderHandoffButton(data, ctx) {
   if (!data.conversationId || data.conversationKind === 'agent') return null;
   const pct = data.context?.usedPercent || 0;
   const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  const icon = svg('svg', {
-    viewBox: '0 0 16 16',
-    width: 12,
-    height: 12,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 1.5,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  },
-  svg('path', { d: 'M9.5 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V9' }),
-  svg('path', { d: 'M8.5 7.5 14 2m0 0h-3.5M14 2v3.5' }));
   const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
     type: 'button',
     onclick: () => ctx.actions.openHandoff(),
-  }, icon, t('handoffBtn'));
+  }, mdIcon('open', 14), t('handoffBtn'));
   attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
   return btn;
 }
@@ -1656,7 +1676,7 @@ function renderHero(data, width, viewCtx) {
   const chips = el('div.chip-row',
     chip(`${t(srcKey)} · ${formatTokens(cap)}`, { tone: model.capacitySource === 'observed-floor' || model.capacitySource === 'observed-growth' ? 'info' : '', tip: t(`${srcKey}Tip`) }),
     showSpec ? chip(`${t('spec')} ${model.providerCapacityLabel}`, { tip: t('specTip') }) : null,
-    data.workspace ? chip(data.workspace, { icon: '📁' }) : null,
+    data.workspace ? chip(data.workspace, { icon: mdIcon('folder', 13) }) : null,
     data.conversationKind === 'agent' ? chip(t('subagent'), { tone: 'muted' }) : null,
   );
 
@@ -1694,7 +1714,7 @@ function renderHero(data, width, viewCtx) {
   return card(null, { cls: `hero pressure-${pressure}` },
     main,
     el('div.hero-bar',
-      segBar(parts, cap, { height: 8, marker: 80 }),
+      segBar(parts, cap, { height: 6, marker: 80 }),
       el('div.hero-bar-foot',
         el('div.legend',
           ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
@@ -1832,7 +1852,7 @@ function renderComposition(data, ctx) {
 
   const visual = view === 'grid'
     ? waffle(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })))
-    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 14 });
+    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 10 });
 
   const max = Math.max(...items.map((it) => it.tokens), 1);
   const list = el('div.rank-list',
@@ -1944,8 +1964,8 @@ function renderTurn(data) {
     el('div.turn-head',
       el('span.turn-title', `${t('turnTitle')} · ${fmt('turnN', { n: turn.turnIndex })}`),
       running ? el('span.turn-live', t('turnRunning')) : null,
-      turn.errors ? el('span.chip.chip-crit', `⚠ ${turn.errors}`) : null,
-      turn.busts ? el('span.chip.chip-warn', `⚡ ${turn.busts}`) : null),
+      turn.errors ? el('span.chip.chip-crit', mdIcon('error', 13), String(turn.errors)) : null,
+      turn.busts ? el('span.chip.chip-warn', mdIcon('bolt', 13), String(turn.busts)) : null),
     el('div.turn-stats',
       stat(t('turnCalls'), String(turn.calls)),
       stat(t('turnTools'), String(turn.tools)),
@@ -1967,7 +1987,7 @@ function renderTurn(data) {
 
 // ------------------------------------------------------------------ context hogs
 
-const HOG_ICONS = { toolResult: '🔧', user: '👤', assistant: '✦', system: '⚙' };
+const HOG_ICONS = { toolResult: 'build', user: 'person', assistant: 'spark', system: 'tune' };
 
 function renderHogs(data, ctx) {
   const hogs = data.insights?.hogs || [];
@@ -1981,7 +2001,7 @@ function renderHogs(data, ctx) {
       disabled: h.callStepIndex === null || h.callStepIndex === undefined,
       onclick: () => (h.callStepIndex !== null && h.callStepIndex !== undefined ? ctx.actions.goToStep(h.callStepIndex) : null),
     },
-    el('span.hog-icon', HOG_ICONS[h.kind] || '•'),
+    el('span.hog-icon', mdIcon(HOG_ICONS[h.kind] || 'tune', 14)),
     el('span.hog-name', el('span.hog-title', name), el('span.hog-step.mono', `#${h.stepIndex ?? '-'}`)),
     el('span.rank-bar', el('span.rank-fill', { style: { width: `${(h.tokens / max) * 100}%`, background: h.error ? 'var(--crit)' : 'var(--c-toolresult)' } })),
     el('span.rank-val.num', formatTokens(h.tokens)),
@@ -2015,7 +2035,7 @@ function renderSubagents(data, ctx) {
       el('div.member-actions',
         el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.selectConversation(m.conversationId) }, t('inspect')),
         ctx.actions.canOpenConversation()
-          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, '↗')
+          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, mdIcon('open', 13))
           : null,
       ),
     );
@@ -2079,7 +2099,7 @@ function renderOverview(container, data, ctx) {
 // separators and compaction rows, plus a per-tool ranking view.
 const { t, fmt } = __m["i18n.js"];
 const { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
-const { attachTip, growthChart } = __m["charts.js"];
+const { attachTip, growthChart, mdIcon } = __m["charts.js"];
 const COLUMNS = [
   { key: 'stepIndex', label: '#', cls: 'col-idx' },
   { key: 'model', labelKey: 'colModel', cls: 'col-model' },
@@ -2168,8 +2188,8 @@ function renderGrowth(data, ctx) {
   const points = steps.map((s) => {
     const mark = (s.toolErrors || 0) > 0 ? 'error' : s.cacheBust ? 'bust' : null;
     const extra = [
-      s.cacheBust ? `\n⚡ ${t('bust')[s.cacheBustReason] || ''}` : '',
-      s.toolErrors ? `\n⚠ ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
+      s.cacheBust ? `\n· ${t('bust')[s.cacheBustReason] || ''}` : '',
+      s.toolErrors ? `\n· ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
       s.tools?.length ? `\n${fmt('toolsTip', { list: s.tools.join(', ') })}` : '',
     ].join('');
     return {
@@ -2254,7 +2274,7 @@ function renderTools(data, ctx) {
       head,
       el('div.summary-line',
         el('span', `${tools.length} · ${fmt('callsCount', { n: totalCalls })}`),
-        totalErrors ? el('span.warn-text', `⚠ ${totalErrors}`) : null,
+        totalErrors ? el('span.summary-item.warn-text', mdIcon('error', 14), String(totalErrors)) : null,
         el('span', `≈ ${formatTokens(totalResult)}`)),
       el('div.table-wrap', el('table.data-table.tools-table',
         el('thead', el('tr', th('', cols.name, false), th('calls', cols.calls), th('errors', cols.errors), th('result', cols.result), th('avg', cols.avg), th('max', cols.max))),
@@ -2320,8 +2340,8 @@ function renderCalls(container, data, ctx) {
     el('span', fmt('callsCount', { n: steps.length })),
     med !== null ? el('span', fmt('medianTps', { v: med.toFixed(0) })) : null,
     el('span', `≈ ${formatUsd(totalCost)}`),
-    data.sessionTotals?.cacheBustCount ? el('span.warn-text', fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
-    errorCalls ? el('span.crit-text', `⚠ ${errorCalls}`) : null,
+    data.sessionTotals?.cacheBustCount ? el('span.summary-item.warn-text', mdIcon('bolt', 14), fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
+    errorCalls ? el('span.summary-item.crit-text', mdIcon('error', 14), String(errorCalls)) : null,
   );
 
   // Header
@@ -2356,7 +2376,7 @@ function renderCalls(container, data, ctx) {
       while (cpIdx < checkpoints.length && checkpoints[cpIdx].stepIndex > s.stepIndex) {
         const cp = checkpoints[cpIdx++];
         tbody.appendChild(el('tr.row-checkpoint', el('td', { colspan: colSpan },
-          `🗜 ${cp.manual ? t('manualCompact') : t('autoCompact')} · ${fmt('compactRow', { from: formatTokens(cp.triggerTokens), to: formatTokens(cp.summaryTokens) })}`)));
+          mdIcon('compress', 14), `${cp.manual ? t('manualCompact') : t('autoCompact')} · ${fmt('compactRow', { from: formatTokens(cp.triggerTokens), to: formatTokens(cp.summaryTokens) })}`)));
       }
       if (s.turnIndex !== lastTurn) {
         lastTurn = s.turnIndex;
@@ -2371,7 +2391,7 @@ function renderCalls(container, data, ctx) {
       ? `${s.cacheHitRate.toFixed(1)}%`
       : `${s.cacheHitRate.toFixed(0)}%`;
     const cacheCell = el(`td.num${s.cacheBust ? '.cell-warn' : s.cacheHitRate < 50 && (s.promptTokens || 0) >= 20_000 ? '.cell-dim-warn' : ''}`,
-      `${hitLabel}${s.cacheBust ? ' ⚡' : ''}`);
+      hitLabel, s.cacheBust ? mdIcon('bolt', 13) : null);
     const gap = gaps.get(s.stepIndex) || 0;
     const cacheTip = [s.cacheBust ? bust[s.cacheBustReason] || s.cacheBustReason || '' : '', f.idle ? fmt('idleTip', { gap: formatMs(gap) }) : '']
       .filter(Boolean).join('\n');
@@ -2380,8 +2400,8 @@ function renderCalls(container, data, ctx) {
     attachTip(timeCell, sources[s.timingSource] || '');
 
     const idxCell = el('td.col-idx.mono', `#${s.stepIndex}`,
-      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, `${s.toolErrors ? '⚠' : '🔧'}${s.toolCount > 1 ? s.toolCount : ''}`) : null,
-      f.idle ? el('span.idle-badge', '❄') : null);
+      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, mdIcon(s.toolErrors ? 'error' : 'build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
+      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null);
     const idxTip = [
       s.tools?.length ? fmt('toolsTip', { list: s.tools.join(', ') }) : '',
       s.toolErrors ? fmt('toolErrTip', { n: s.toolErrors }) : '',
@@ -2437,7 +2457,7 @@ function renderCalls(container, data, ctx) {
 // Sessions tab: recent conversations with context fill, tokens, cost; inspect or open.
 const { t, fmt } = __m["i18n.js"];
 const { el, formatRelative, formatTokens, formatUsd, mount, shortModel, AGENT_MODEL_LABEL } = __m["format.js"];
-const { attachTip } = __m["charts.js"];
+const { attachTip, mdIcon } = __m["charts.js"];
 const SORTS = {
   recent: (a, b) => b.updatedAtMs - a.updatedAtMs,
   context: (a, b) => (b.contextPercent || 0) - (a.contextPercent || 0),
@@ -2493,10 +2513,10 @@ function renderSessions(container, conversations, ctx) {
       : (c.title || shortId);
     const chips = [
       c.model && c.model !== AGENT_MODEL_LABEL ? el('span.chip', shortModel(c.model), c.modelInferred ? ' *' : '') : null,
-      c.workspace ? el('span.chip', el('span.chip-icon', '📁'), c.workspace) : null,
+      c.workspace ? el('span.chip', el('span.chip-icon', mdIcon('folder', 12)), c.workspace) : null,
       c.surface && c.surface !== 'desktop' ? el('span.chip.chip-muted', c.surface.toUpperCase()) : null,
-      c.subagentCount > 0 ? el('span.chip.chip-info', `↳ ${c.subagentCount}`) : null,
-      c.compactions > 0 ? el('span.chip.chip-muted', `🗜 ${c.compactions}`) : null,
+      c.subagentCount > 0 ? el('span.chip.chip-info', mdIcon('subagent', 12), String(c.subagentCount)) : null,
+      c.compactions > 0 ? el('span.chip.chip-muted', mdIcon('compress', 12), String(c.compactions)) : null,
     ];
     const row = el(`div.session${c.conversationId === selectedId ? '.selected' : ''}`, {
       role: 'button',
@@ -2505,7 +2525,7 @@ function renderSessions(container, conversations, ctx) {
       onkeydown: (e) => { if (e.key === 'Enter') ctx.actions.selectConversation(c.conversationId); },
     },
     el('div.session-top',
-      el('span.session-title', { title }, isHost ? el('span.star', '★ ') : null, title, hasTitle ? el('span.session-id.mono', ` ${shortId}`) : null),
+      el('span.session-title', { title }, isHost ? el('span.star', mdIcon('star', 13)) : null, title, hasTitle ? el('span.session-id.mono', ` ${shortId}`) : null),
       el('span.session-time', formatRelative(c.updatedAtMs)),
     ),
     el('div.chip-row', ...chips),
@@ -2515,11 +2535,11 @@ function renderSessions(container, conversations, ctx) {
       el('span.session-pct.num', `${pct.toFixed(0)}%`),
       el('span.session-stats.num', `${formatTokens(c.freshTokens || 0)} · ${formatUsd(c.estimatedCostUsd)}`),
       ctx.actions.canOpenConversation()
-        ? el('button.mini-btn', {
+        ? el('button.mini-btn.mini-btn-text', {
           type: 'button',
           title: t('openConv'),
           onclick: (e) => { e.stopPropagation(); ctx.actions.openConversation(c.conversationId); },
-        }, '↗')
+        }, mdIcon('open', 14))
         : null,
     ));
     attachTip(row, fmt('sessionTip', {
@@ -2561,7 +2581,7 @@ function renderSessions(container, conversations, ctx) {
 // Usage tab: range selector, KPIs, stacked daily/hourly chart (linear/log), heatmap, rankings.
 const { t, fmt, isZh } = __m["i18n.js"];
 const { displayModel, el, formatAxisTokens, formatTokens, formatUsd, mount, paletteColor, shortModel } = __m["format.js"];
-const { attachTip, heatmap, stackedBars } = __m["charts.js"];
+const { attachTip, heatmap, mdIcon, stackedBars } = __m["charts.js"];
 const RANGES = [1, 7, 14, 30, 90];
 const RANKS = ['model', 'workspace', 'session', 'surface'];
 
@@ -2694,10 +2714,10 @@ function chartTitle(range) {
 function renderPager(range, ctx) {
   const offset = ctx.state.historyOffset || 0;
   return el('div.pager',
-    el('button.icon-btn.pager-btn', { type: 'button', title: t('pagePrev'), 'aria-label': t('pagePrev'), onclick: () => ctx.actions.setHistoryOffset(offset + 1) }, '‹'),
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pagePrev'), 'aria-label': t('pagePrev'), onclick: () => ctx.actions.setHistoryOffset(offset + 1) }, mdIcon('chevronLeft', 18)),
     el('span.pager-label.num', periodLabel(range)),
-    el('button.icon-btn.pager-btn', { type: 'button', title: t('pageNext'), 'aria-label': t('pageNext'), disabled: offset === 0, onclick: () => ctx.actions.setHistoryOffset(Math.max(0, offset - 1)) }, '›'),
-    offset > 0 ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.setHistoryOffset(0) }, t('pageLatest')) : null,
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pageNext'), 'aria-label': t('pageNext'), disabled: offset === 0, onclick: () => ctx.actions.setHistoryOffset(Math.max(0, offset - 1)) }, mdIcon('chevronRight', 18)),
+    offset > 0 ? el('button.mini-btn.mini-btn-text', { type: 'button', onclick: () => ctx.actions.setHistoryOffset(0) }, t('pageLatest')) : null,
   );
 }
 
@@ -2726,7 +2746,7 @@ function rankRows(range, rank, ctx) {
   if (rank === 'model') {
     items = range.byModel.map((m, i) => ({ name: displayModel(m.model), color: paletteColor(m.model, i), row: m, sub: m.agentSteps ? fmt('agentShare', { n: m.agentSteps }) : '' }));
   } else if (rank === 'workspace') {
-    items = range.byWorkspace.map((w, i) => ({ name: `📁 ${w.workspace}`, color: paletteColor(w.workspace, i), row: w, sub: fmt('convs', { n: w.conversations }) }));
+    items = range.byWorkspace.map((w, i) => ({ name: w.workspace, icon: 'folder', color: paletteColor(w.workspace, i), row: w, sub: fmt('convs', { n: w.conversations }) }));
   } else if (rank === 'surface') {
     const names = { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' };
     items = range.bySurface.map((s, i) => ({ name: names[s.surface] || s.surface, color: paletteColor(s.surface, i), row: s, sub: fmt('convs', { n: s.conversations }) }));
@@ -2734,11 +2754,18 @@ function rankRows(range, rank, ctx) {
     items = range.sessions.slice(0, 30).map((s, i) => {
       const id = s.conversationId.replace(/^archived:/, '');
       let name;
-      if (s.archived) name = `🗃 ${t('archivedSession')} · ${id.slice(0, 8)}`;
-      else if (s.kind === 'agent') name = `${t('agentPrefix')} · ${id.slice(0, 8)}`;
-      else name = s.title || id.slice(0, 8);
+      let icon = null;
+      if (s.archived) {
+        name = `${t('archivedSession')} · ${id.slice(0, 8)}`;
+        icon = 'archive';
+      } else if (s.kind === 'agent') {
+        name = `${t('agentPrefix')} · ${id.slice(0, 8)}`;
+      } else {
+        name = s.title || id.slice(0, 8);
+      }
       return {
         name,
+        icon,
         color: paletteColor(s.model, i),
         row: s,
         sub: shortModel(s.model),
@@ -2754,7 +2781,7 @@ function rankRows(range, rank, ctx) {
       const r = it.row;
       const node = el(`div.rank-row${it.onclick ? '.clickable' : ''}`, { onclick: it.onclick || null },
         el('i.swatch', { style: { background: it.color } }),
-        el('span.rank-name', el('span.rank-title', it.name), it.sub ? el('span.rank-sub', it.sub) : null),
+        el('span.rank-name', el('span.rank-title', it.icon ? mdIcon(it.icon, 13) : null, it.name), it.sub ? el('span.rank-sub', it.sub) : null),
         el('span.rank-bar', el('span.rank-fill', { style: { width: `${(r.freshTokens / max) * 100}%`, background: it.color } })),
         el('span.rank-val.num', formatTokens(r.freshTokens)),
         el('span.rank-pct.num', formatUsd(r.estimatedCostUsd)),
@@ -2831,6 +2858,7 @@ function renderUsage(container, history, ctx) {
 // Settings panel: display, context window override, in-chat hints, privacy, about.
 const { t, fmt } = __m["i18n.js"];
 const { CURRENCY_CODES, defaultRate, el, formatTokens, mount } = __m["format.js"];
+const { mdIcon } = __m["charts.js"];
 function segmented(options, value, onPick) {
   return el('div.seg-control',
     ...options.map(([v, label]) => el(`button.seg-btn${value === v ? '.active' : ''}`, {
@@ -2931,7 +2959,7 @@ function renderSettings(container, data, ctx) {
 
   mount(container,
     el('div.settings-head',
-      el('button.mini-btn', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, `← ${t('back')}`),
+      el('button.mini-btn.mini-btn-text', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, mdIcon('back', 16), t('back')),
       el('h2.settings-title', t('settings'))),
     el('div.settings-grid', display, numbers, windowCard, hints, privacy, about));
 }
@@ -3175,7 +3203,7 @@ function conversationLabel(conv) {
   }
   const title = conv.title || shortId;
   const pct = Number.isFinite(conv.contextPercent) ? ` · ${Math.round(conv.contextPercent)}%` : '';
-  return `${isHost ? '★ ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
+  return `${isHost ? '• ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
 }
 
 function autoFollowLabel() {

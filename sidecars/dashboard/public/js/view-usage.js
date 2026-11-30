@@ -1,7 +1,7 @@
 // Usage tab: range selector, KPIs, stacked daily/hourly chart (linear/log), heatmap, rankings.
 import { t, fmt, isZh } from './i18n.js';
 import { displayModel, el, formatAxisTokens, formatTokens, formatUsd, mount, paletteColor, shortModel } from './format.js';
-import { attachTip, heatmap, stackedBars } from './charts.js';
+import { attachTip, heatmap, mdIcon, stackedBars } from './charts.js';
 
 const RANGES = [1, 7, 14, 30, 90];
 const RANKS = ['model', 'workspace', 'session', 'surface'];
@@ -135,10 +135,10 @@ function chartTitle(range) {
 function renderPager(range, ctx) {
   const offset = ctx.state.historyOffset || 0;
   return el('div.pager',
-    el('button.icon-btn.pager-btn', { type: 'button', title: t('pagePrev'), 'aria-label': t('pagePrev'), onclick: () => ctx.actions.setHistoryOffset(offset + 1) }, '‹'),
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pagePrev'), 'aria-label': t('pagePrev'), onclick: () => ctx.actions.setHistoryOffset(offset + 1) }, mdIcon('chevronLeft', 18)),
     el('span.pager-label.num', periodLabel(range)),
-    el('button.icon-btn.pager-btn', { type: 'button', title: t('pageNext'), 'aria-label': t('pageNext'), disabled: offset === 0, onclick: () => ctx.actions.setHistoryOffset(Math.max(0, offset - 1)) }, '›'),
-    offset > 0 ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.setHistoryOffset(0) }, t('pageLatest')) : null,
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pageNext'), 'aria-label': t('pageNext'), disabled: offset === 0, onclick: () => ctx.actions.setHistoryOffset(Math.max(0, offset - 1)) }, mdIcon('chevronRight', 18)),
+    offset > 0 ? el('button.mini-btn.mini-btn-text', { type: 'button', onclick: () => ctx.actions.setHistoryOffset(0) }, t('pageLatest')) : null,
   );
 }
 
@@ -167,7 +167,7 @@ function rankRows(range, rank, ctx) {
   if (rank === 'model') {
     items = range.byModel.map((m, i) => ({ name: displayModel(m.model), color: paletteColor(m.model, i), row: m, sub: m.agentSteps ? fmt('agentShare', { n: m.agentSteps }) : '' }));
   } else if (rank === 'workspace') {
-    items = range.byWorkspace.map((w, i) => ({ name: `📁 ${w.workspace}`, color: paletteColor(w.workspace, i), row: w, sub: fmt('convs', { n: w.conversations }) }));
+    items = range.byWorkspace.map((w, i) => ({ name: w.workspace, icon: 'folder', color: paletteColor(w.workspace, i), row: w, sub: fmt('convs', { n: w.conversations }) }));
   } else if (rank === 'surface') {
     const names = { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' };
     items = range.bySurface.map((s, i) => ({ name: names[s.surface] || s.surface, color: paletteColor(s.surface, i), row: s, sub: fmt('convs', { n: s.conversations }) }));
@@ -175,11 +175,18 @@ function rankRows(range, rank, ctx) {
     items = range.sessions.slice(0, 30).map((s, i) => {
       const id = s.conversationId.replace(/^archived:/, '');
       let name;
-      if (s.archived) name = `🗃 ${t('archivedSession')} · ${id.slice(0, 8)}`;
-      else if (s.kind === 'agent') name = `${t('agentPrefix')} · ${id.slice(0, 8)}`;
-      else name = s.title || id.slice(0, 8);
+      let icon = null;
+      if (s.archived) {
+        name = `${t('archivedSession')} · ${id.slice(0, 8)}`;
+        icon = 'archive';
+      } else if (s.kind === 'agent') {
+        name = `${t('agentPrefix')} · ${id.slice(0, 8)}`;
+      } else {
+        name = s.title || id.slice(0, 8);
+      }
       return {
         name,
+        icon,
         color: paletteColor(s.model, i),
         row: s,
         sub: shortModel(s.model),
@@ -195,7 +202,7 @@ function rankRows(range, rank, ctx) {
       const r = it.row;
       const node = el(`div.rank-row${it.onclick ? '.clickable' : ''}`, { onclick: it.onclick || null },
         el('i.swatch', { style: { background: it.color } }),
-        el('span.rank-name', el('span.rank-title', it.name), it.sub ? el('span.rank-sub', it.sub) : null),
+        el('span.rank-name', el('span.rank-title', it.icon ? mdIcon(it.icon, 13) : null, it.name), it.sub ? el('span.rank-sub', it.sub) : null),
         el('span.rank-bar', el('span.rank-fill', { style: { width: `${(r.freshTokens / max) * 100}%`, background: it.color } })),
         el('span.rank-val.num', formatTokens(r.freshTokens)),
         el('span.rank-pct.num', formatUsd(r.estimatedCostUsd)),

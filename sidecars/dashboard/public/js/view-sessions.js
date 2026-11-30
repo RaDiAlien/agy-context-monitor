@@ -1,7 +1,7 @@
 // Sessions tab: recent conversations with context fill, tokens, cost; inspect or open.
 import { t, fmt } from './i18n.js';
 import { el, formatRelative, formatTokens, formatUsd, mount, shortModel, AGENT_MODEL_LABEL } from './format.js';
-import { attachTip } from './charts.js';
+import { attachTip, mdIcon } from './charts.js';
 
 const SORTS = {
   recent: (a, b) => b.updatedAtMs - a.updatedAtMs,
@@ -58,10 +58,10 @@ export function renderSessions(container, conversations, ctx) {
       : (c.title || shortId);
     const chips = [
       c.model && c.model !== AGENT_MODEL_LABEL ? el('span.chip', shortModel(c.model), c.modelInferred ? ' *' : '') : null,
-      c.workspace ? el('span.chip', el('span.chip-icon', '📁'), c.workspace) : null,
+      c.workspace ? el('span.chip', el('span.chip-icon', mdIcon('folder', 12)), c.workspace) : null,
       c.surface && c.surface !== 'desktop' ? el('span.chip.chip-muted', c.surface.toUpperCase()) : null,
-      c.subagentCount > 0 ? el('span.chip.chip-info', `↳ ${c.subagentCount}`) : null,
-      c.compactions > 0 ? el('span.chip.chip-muted', `🗜 ${c.compactions}`) : null,
+      c.subagentCount > 0 ? el('span.chip.chip-info', mdIcon('subagent', 12), String(c.subagentCount)) : null,
+      c.compactions > 0 ? el('span.chip.chip-muted', mdIcon('compress', 12), String(c.compactions)) : null,
     ];
     const row = el(`div.session${c.conversationId === selectedId ? '.selected' : ''}`, {
       role: 'button',
@@ -70,7 +70,7 @@ export function renderSessions(container, conversations, ctx) {
       onkeydown: (e) => { if (e.key === 'Enter') ctx.actions.selectConversation(c.conversationId); },
     },
     el('div.session-top',
-      el('span.session-title', { title }, isHost ? el('span.star', '★ ') : null, title, hasTitle ? el('span.session-id.mono', ` ${shortId}`) : null),
+      el('span.session-title', { title }, isHost ? el('span.star', mdIcon('star', 13)) : null, title, hasTitle ? el('span.session-id.mono', ` ${shortId}`) : null),
       el('span.session-time', formatRelative(c.updatedAtMs)),
     ),
     el('div.chip-row', ...chips),
@@ -80,11 +80,11 @@ export function renderSessions(container, conversations, ctx) {
       el('span.session-pct.num', `${pct.toFixed(0)}%`),
       el('span.session-stats.num', `${formatTokens(c.freshTokens || 0)} · ${formatUsd(c.estimatedCostUsd)}`),
       ctx.actions.canOpenConversation()
-        ? el('button.mini-btn', {
+        ? el('button.mini-btn.mini-btn-text', {
           type: 'button',
           title: t('openConv'),
           onclick: (e) => { e.stopPropagation(); ctx.actions.openConversation(c.conversationId); },
-        }, '↗')
+        }, mdIcon('open', 14))
         : null,
     ));
     attachTip(row, fmt('sessionTip', {

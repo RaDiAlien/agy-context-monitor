@@ -2,7 +2,7 @@
 // separators and compaction rows, plus a per-tool ranking view.
 import { t, fmt } from './i18n.js';
 import { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel } from './format.js';
-import { attachTip, growthChart } from './charts.js';
+import { attachTip, growthChart, mdIcon } from './charts.js';
 
 const COLUMNS = [
   { key: 'stepIndex', label: '#', cls: 'col-idx' },
@@ -92,8 +92,8 @@ function renderGrowth(data, ctx) {
   const points = steps.map((s) => {
     const mark = (s.toolErrors || 0) > 0 ? 'error' : s.cacheBust ? 'bust' : null;
     const extra = [
-      s.cacheBust ? `\n⚡ ${t('bust')[s.cacheBustReason] || ''}` : '',
-      s.toolErrors ? `\n⚠ ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
+      s.cacheBust ? `\n· ${t('bust')[s.cacheBustReason] || ''}` : '',
+      s.toolErrors ? `\n· ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
       s.tools?.length ? `\n${fmt('toolsTip', { list: s.tools.join(', ') })}` : '',
     ].join('');
     return {
@@ -178,7 +178,7 @@ function renderTools(data, ctx) {
       head,
       el('div.summary-line',
         el('span', `${tools.length} · ${fmt('callsCount', { n: totalCalls })}`),
-        totalErrors ? el('span.warn-text', `⚠ ${totalErrors}`) : null,
+        totalErrors ? el('span.summary-item.warn-text', mdIcon('error', 14), String(totalErrors)) : null,
         el('span', `≈ ${formatTokens(totalResult)}`)),
       el('div.table-wrap', el('table.data-table.tools-table',
         el('thead', el('tr', th('', cols.name, false), th('calls', cols.calls), th('errors', cols.errors), th('result', cols.result), th('avg', cols.avg), th('max', cols.max))),
@@ -244,8 +244,8 @@ export function renderCalls(container, data, ctx) {
     el('span', fmt('callsCount', { n: steps.length })),
     med !== null ? el('span', fmt('medianTps', { v: med.toFixed(0) })) : null,
     el('span', `≈ ${formatUsd(totalCost)}`),
-    data.sessionTotals?.cacheBustCount ? el('span.warn-text', fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
-    errorCalls ? el('span.crit-text', `⚠ ${errorCalls}`) : null,
+    data.sessionTotals?.cacheBustCount ? el('span.summary-item.warn-text', mdIcon('bolt', 14), fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
+    errorCalls ? el('span.summary-item.crit-text', mdIcon('error', 14), String(errorCalls)) : null,
   );
 
   // Header
@@ -280,7 +280,7 @@ export function renderCalls(container, data, ctx) {
       while (cpIdx < checkpoints.length && checkpoints[cpIdx].stepIndex > s.stepIndex) {
         const cp = checkpoints[cpIdx++];
         tbody.appendChild(el('tr.row-checkpoint', el('td', { colspan: colSpan },
-          `🗜 ${cp.manual ? t('manualCompact') : t('autoCompact')} · ${fmt('compactRow', { from: formatTokens(cp.triggerTokens), to: formatTokens(cp.summaryTokens) })}`)));
+          mdIcon('compress', 14), `${cp.manual ? t('manualCompact') : t('autoCompact')} · ${fmt('compactRow', { from: formatTokens(cp.triggerTokens), to: formatTokens(cp.summaryTokens) })}`)));
       }
       if (s.turnIndex !== lastTurn) {
         lastTurn = s.turnIndex;
@@ -295,7 +295,7 @@ export function renderCalls(container, data, ctx) {
       ? `${s.cacheHitRate.toFixed(1)}%`
       : `${s.cacheHitRate.toFixed(0)}%`;
     const cacheCell = el(`td.num${s.cacheBust ? '.cell-warn' : s.cacheHitRate < 50 && (s.promptTokens || 0) >= 20_000 ? '.cell-dim-warn' : ''}`,
-      `${hitLabel}${s.cacheBust ? ' ⚡' : ''}`);
+      hitLabel, s.cacheBust ? mdIcon('bolt', 13) : null);
     const gap = gaps.get(s.stepIndex) || 0;
     const cacheTip = [s.cacheBust ? bust[s.cacheBustReason] || s.cacheBustReason || '' : '', f.idle ? fmt('idleTip', { gap: formatMs(gap) }) : '']
       .filter(Boolean).join('\n');
@@ -304,8 +304,8 @@ export function renderCalls(container, data, ctx) {
     attachTip(timeCell, sources[s.timingSource] || '');
 
     const idxCell = el('td.col-idx.mono', `#${s.stepIndex}`,
-      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, `${s.toolErrors ? '⚠' : '🔧'}${s.toolCount > 1 ? s.toolCount : ''}`) : null,
-      f.idle ? el('span.idle-badge', '❄') : null);
+      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, mdIcon(s.toolErrors ? 'error' : 'build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
+      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null);
     const idxTip = [
       s.tools?.length ? fmt('toolsTip', { list: s.tools.join(', ') }) : '',
       s.toolErrors ? fmt('toolErrTip', { n: s.toolErrors }) : '',

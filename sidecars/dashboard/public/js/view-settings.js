@@ -1,6 +1,7 @@
 // Settings panel: display, context window override, in-chat hints, privacy, about.
 import { t, fmt } from './i18n.js';
 import { CURRENCY_CODES, defaultRate, el, formatTokens, mount } from './format.js';
+import { mdIcon } from './charts.js';
 
 function segmented(options, value, onPick) {
   return el('div.seg-control',
@@ -102,7 +103,7 @@ export function renderSettings(container, data, ctx) {
 
   mount(container,
     el('div.settings-head',
-      el('button.mini-btn', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, `← ${t('back')}`),
+      el('button.mini-btn.mini-btn-text', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, mdIcon('back', 16), t('back')),
       el('h2.settings-title', t('settings'))),
     el('div.settings-grid', display, numbers, windowCard, hints, privacy, about));
 }

@@ -234,7 +234,7 @@ function conversationLabel(conv) {
   }
   const title = conv.title || shortId;
   const pct = Number.isFinite(conv.contextPercent) ? ` · ${Math.round(conv.contextPercent)}%` : '';
-  return `${isHost ? '★ ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
+  return `${isHost ? '• ' : ''}${title} · ${when} · ${shortModel(conv.model)} · ${formatTokens(conv.contextUsedTokens)}${pct}`;
 }
 
 function autoFollowLabel() {

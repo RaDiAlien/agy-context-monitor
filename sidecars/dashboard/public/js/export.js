@@ -2,6 +2,7 @@
 // host iframe blocks clipboard or downloads.
 import { t, fmt } from './i18n.js';
 import { displayModel, el, formatTokens, formatUsd } from './format.js';
+import { mdIcon } from './charts.js';
 
 function csvEscape(value) {
   const s = value === null || value === undefined ? '' : String(value);
@@ -116,7 +117,7 @@ function modalShell(title, body, status) {
   const close = () => backdrop.remove();
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, '✕')),
+      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));
@@ -148,8 +149,8 @@ export async function openHandoff({ state, getJson }) {
     el('p.hint', t('handoffNote')),
     area,
     el('div.modal-actions',
-      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, `📋 ${t('handoffCopy')}`),
-      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, `⬇ ${t('handoffDownload')}`)),
+      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
+      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
   );
 }
 
@@ -163,21 +164,21 @@ export async function openExport({ state, getJson, onHandoff }) {
   const status = el('div.export-status', { role: 'status' });
   const body = el('div.modal-body');
   const close = () => backdrop.remove();
-  const option = (icon, title, desc, run) => el('button.export-option', { type: 'button', onclick: run },
-    el('span.export-icon', icon), el('span.export-text-wrap', el('strong', title), el('span.muted.small', desc)));
+  const option = (iconName, title, desc, run) => el('button.export-option', { type: 'button', onclick: run },
+    el('span.export-icon', mdIcon(iconName, 18)), el('span.export-text-wrap', el('strong', title), el('span.muted.small', desc)));
   if (state.metrics?.conversationId && onHandoff) {
-    body.append(option('🧳', t('exportHandoff'), t('exportHandoffDesc'), () => onHandoff()));
+    body.append(option('open', t('exportHandoff'), t('exportHandoffDesc'), () => onHandoff()));
   }
   body.append(
-    option('📋', t('exportMd'), t('exportMdDesc'), () => copyText(buildMarkdown(state), body, status)),
-    option('🧾', t('exportCalls'), fmt('exportCallsDesc', { n: state.metrics?.steps?.length || 0 }),
+    option('copy', t('exportMd'), t('exportMdDesc'), () => copyText(buildMarkdown(state), body, status)),
+    option('table', t('exportCalls'), fmt('exportCallsDesc', { n: state.metrics?.steps?.length || 0 }),
       () => download(`agy-calls-${(state.metrics?.conversationId || 'none').slice(0, 8)}-${stamp()}.csv`, callsCsv(state), body, status)),
-    option('📊', t('exportUsage'), fmt('exportUsageDesc', { range: t('ranges')[state.historyRange] }),
+    option('chart', t('exportUsage'), fmt('exportUsageDesc', { range: t('ranges')[state.historyRange] }),
       () => download(`agy-usage-${state.historyRange}d-${stamp()}.csv`, usageCsv(state), body, status)),
   );
   const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
     el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('export') },
-      el('header.modal-head', el('h3', t('export')), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, '✕')),
+      el('header.modal-head', el('h3', t('export')), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, mdIcon('close', 18))),
       body,
       status,
     ));

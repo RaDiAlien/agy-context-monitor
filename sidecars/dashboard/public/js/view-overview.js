@@ -3,7 +3,7 @@ import { t, fmt } from './i18n.js';
 import {
   CATEGORY_COLORS, displayModel, el, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel,
 } from './format.js';
-import { attachTip, lineChart, ring, segBar, svg, waffle } from './charts.js';
+import { attachTip, lineChart, mdIcon, ring, segBar, svg, waffle } from './charts.js';
 
 const SOURCE_KEYS = {
   'checkpoint-calibrated': 'srcCheckpoint',
@@ -48,7 +48,7 @@ function heroAlert(data) {
   if (ctx.switchPending) return el('div.banner', t('alertSwitch'));
   if (ctx.justCompacted) return el('div.banner', t('alertCompacted'));
   if (ctx.lastStepCacheBust) {
-    return el('div.banner.banner-warn', `⚡ ${t('bust')[ctx.lastStepCacheBust] || ctx.lastStepCacheBust}`);
+    return el('div.banner.banner-warn', mdIcon('bolt', 15), t('bust')[ctx.lastStepCacheBust] || ctx.lastStepCacheBust);
   }
   return null;
 }
@@ -70,7 +70,7 @@ function forecastText(data) {
   } else {
     text = fmt('forecastSteps', { steps: capN(steps) });
   }
-  const node = el('div.forecast', el('span.forecast-icon', '⏳'), text);
+  const node = el('div.forecast', el('span.forecast-icon', mdIcon('schedule', 14)), text);
   attachTip(node, fmt('forecastTip', {
     step: formatTokens(f.avgGrowthPerStep || 0), turn: formatTokens(f.avgGrowthPerTurn || 0), ns: f.sampleSteps || 0, nt: f.sampleTurns || 0,
   }));
@@ -81,23 +81,10 @@ function renderHandoffButton(data, ctx) {
   if (!data.conversationId || data.conversationKind === 'agent') return null;
   const pct = data.context?.usedPercent || 0;
   const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  const icon = svg('svg', {
-    viewBox: '0 0 16 16',
-    width: 12,
-    height: 12,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 1.5,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  },
-  svg('path', { d: 'M9.5 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V9' }),
-  svg('path', { d: 'M8.5 7.5 14 2m0 0h-3.5M14 2v3.5' }));
   const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
     type: 'button',
     onclick: () => ctx.actions.openHandoff(),
-  }, icon, t('handoffBtn'));
+  }, mdIcon('open', 14), t('handoffBtn'));
   attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
   return btn;
 }
@@ -119,7 +106,7 @@ function renderHero(data, width, viewCtx) {
   const chips = el('div.chip-row',
     chip(`${t(srcKey)} · ${formatTokens(cap)}`, { tone: model.capacitySource === 'observed-floor' || model.capacitySource === 'observed-growth' ? 'info' : '', tip: t(`${srcKey}Tip`) }),
     showSpec ? chip(`${t('spec')} ${model.providerCapacityLabel}`, { tip: t('specTip') }) : null,
-    data.workspace ? chip(data.workspace, { icon: '📁' }) : null,
+    data.workspace ? chip(data.workspace, { icon: mdIcon('folder', 13) }) : null,
     data.conversationKind === 'agent' ? chip(t('subagent'), { tone: 'muted' }) : null,
   );
 
@@ -157,7 +144,7 @@ function renderHero(data, width, viewCtx) {
   return card(null, { cls: `hero pressure-${pressure}` },
     main,
     el('div.hero-bar',
-      segBar(parts, cap, { height: 8, marker: 80 }),
+      segBar(parts, cap, { height: 6, marker: 80 }),
       el('div.hero-bar-foot',
         el('div.legend',
           ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
@@ -295,7 +282,7 @@ function renderComposition(data, ctx) {
 
   const visual = view === 'grid'
     ? waffle(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })))
-    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 14 });
+    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 10 });
 
   const max = Math.max(...items.map((it) => it.tokens), 1);
   const list = el('div.rank-list',
@@ -407,8 +394,8 @@ function renderTurn(data) {
     el('div.turn-head',
       el('span.turn-title', `${t('turnTitle')} · ${fmt('turnN', { n: turn.turnIndex })}`),
       running ? el('span.turn-live', t('turnRunning')) : null,
-      turn.errors ? el('span.chip.chip-crit', `⚠ ${turn.errors}`) : null,
-      turn.busts ? el('span.chip.chip-warn', `⚡ ${turn.busts}`) : null),
+      turn.errors ? el('span.chip.chip-crit', mdIcon('error', 13), String(turn.errors)) : null,
+      turn.busts ? el('span.chip.chip-warn', mdIcon('bolt', 13), String(turn.busts)) : null),
     el('div.turn-stats',
       stat(t('turnCalls'), String(turn.calls)),
       stat(t('turnTools'), String(turn.tools)),
@@ -430,7 +417,7 @@ function renderTurn(data) {
 
 // ------------------------------------------------------------------ context hogs
 
-const HOG_ICONS = { toolResult: '🔧', user: '👤', assistant: '✦', system: '⚙' };
+const HOG_ICONS = { toolResult: 'build', user: 'person', assistant: 'spark', system: 'tune' };
 
 function renderHogs(data, ctx) {
   const hogs = data.insights?.hogs || [];
@@ -444,7 +431,7 @@ function renderHogs(data, ctx) {
       disabled: h.callStepIndex === null || h.callStepIndex === undefined,
       onclick: () => (h.callStepIndex !== null && h.callStepIndex !== undefined ? ctx.actions.goToStep(h.callStepIndex) : null),
     },
-    el('span.hog-icon', HOG_ICONS[h.kind] || '•'),
+    el('span.hog-icon', mdIcon(HOG_ICONS[h.kind] || 'tune', 14)),
     el('span.hog-name', el('span.hog-title', name), el('span.hog-step.mono', `#${h.stepIndex ?? '-'}`)),
     el('span.rank-bar', el('span.rank-fill', { style: { width: `${(h.tokens / max) * 100}%`, background: h.error ? 'var(--crit)' : 'var(--c-toolresult)' } })),
     el('span.rank-val.num', formatTokens(h.tokens)),
@@ -478,7 +465,7 @@ function renderSubagents(data, ctx) {
       el('div.member-actions',
         el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.selectConversation(m.conversationId) }, t('inspect')),
         ctx.actions.canOpenConversation()
-          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, '↗')
+          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, mdIcon('open', 13))
           : null,
       ),
     );

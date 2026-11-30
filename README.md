@@ -105,6 +105,13 @@ npm start
 
 ## Changelog
 
+### 1.5.0
+- Visual redesign to authentic **Material Design 2** (zero dependencies):
+  - Full-bleed sticky App Bar with borderless circular state-layer icon buttons and flat MD2 underline primary tabs (fixed-width left-aligned on `/full`, full-width on narrow side panes).
+  - MD2 Light (`#F8F9FA` canvas, `#FFFFFF` paper sheets, `#DADCE0` hairlines, Google Blue `#1A73E8`, 1dp/2dp/24dp elevation) and Dark (`#121212` canvas, `#1E1E1E / #242424 / #2C2C2C` elevation overlays, desaturated 300-level accents `#8AB4F8` / `#81C995` / `#FDD663` / `#F28B82`) themes.
+  - Unified 1px-divided MD2 scorecard sheets for KPI groups, MD2 Outlined Toggle Button Groups, classic MD2 track + elevated circular thumb switches, MD2 choice/filter chips, outlined buttons, and 24dp dialogs.
+  - Replaced all UI emojis across views and dialogs with consistent 24dp Material Outlined inline SVG icons (`mdIcon`).
+
 ### 1.4.1
 - UI: replace the sun-like topbar settings icon with a proper mechanical gear icon.
 - UI: fold the standalone "Seamless handoff" card into a compact `Generate handoff brief` (`生成交接摘要`) button right inside the Overview context hero card (highlights subtly when context pressure rises).
