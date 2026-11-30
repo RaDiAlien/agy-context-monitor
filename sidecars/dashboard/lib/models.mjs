@@ -149,11 +149,12 @@ const MODEL_CAPACITY_RULES = [
 
 const MODEL_SWITCH_FROM_TO_RE = /changed setting `Model Selection`\s+from\s+(.+?)\s+to\s+([^\r\n`<]+?)(?:\.(?=\s|$|<)|\s*(?=<|$))/i;
 const MODEL_SWITCH_TO_RE = /changed setting `Model Selection`(?: from .+? to| to)\s+([^\r\n`<]+?)(?:\.(?=\s|$|<)|\s*(?=<|$))/i;
+const MODEL_DISPLAY_RE = /^(?:Orchestrator \((?:Carbon|Argon)\)|Gemini(?:[ -](?:\d+(?:\.\d+)?|Hydrogen|Carbon|Argon|Pro|Flash|Lite|Orchestrator)){1,4}|Claude(?:[ -](?:\d+(?:\.\d+)?|Opus|Sonnet|Haiku)){1,3}|GPT(?:[ -](?:\d+(?:\.\d+)?|OSS|120B|mini|nano)){1,4}|o(?:1|3|4)(?:-mini)?)(?: \[(?:1M|2M)\])?(?: \((?:XHigh|High|Medium|Low|Thinking|Default)\))?$/i;
 
 function sanitizeExtractedModel(raw) {
   if (typeof raw !== 'string') return null;
   const cleaned = raw.trim().replace(/[.。`]+$/, '').trim();
-  return cleaned || null;
+  return MODEL_DISPLAY_RE.test(cleaned) ? cleanModelName(cleaned) : null;
 }
 
 function matchModelRule(modelName) {
@@ -172,16 +173,29 @@ function matchModelRule(modelName) {
  */
 export function extractModelTransition(text) {
   if (typeof text !== 'string' || !text) return null;
-  const fromTo = MODEL_SWITCH_FROM_TO_RE.exec(text);
-  if (fromTo) {
-    const fromModel = sanitizeExtractedModel(fromTo[1]);
-    const toModel = sanitizeExtractedModel(fromTo[2]);
-    if (toModel) return { fromModel, toModel };
-  }
-  const toOnly = MODEL_SWITCH_TO_RE.exec(text);
-  if (toOnly) {
-    const toModel = sanitizeExtractedModel(toOnly[1]);
-    if (toModel) return { fromModel: null, toModel };
+  // Host metadata is outside USER_REQUEST. Never treat a quoted log or a forged block
+  // inside the user's request as telemetry. Unwrapped legacy prose is intentionally ignored.
+  const requestStart = text.indexOf('<USER_REQUEST>');
+  const requestEnd = text.lastIndexOf('</USER_REQUEST>');
+  if (requestStart >= 0 && requestEnd < requestStart) return null;
+  // Last closing delimiter also excludes nested/quoted request and settings tags.
+  const withoutRequest = requestStart >= 0 ? text.slice(requestEnd + '</USER_REQUEST>'.length) : text;
+  const blocks = withoutRequest.matchAll(/(?:^|\n)\s*<USER_SETTINGS_CHANGE>([\s\S]*?)<\/USER_SETTINGS_CHANGE>\s*(?=\n|$)/g);
+  for (const block of blocks) {
+    const event = block[1].trim();
+    if (event.length > 256 || !/^The user changed setting `Model Selection` /i.test(event)) continue;
+    const fromTo = MODEL_SWITCH_FROM_TO_RE.exec(event);
+    if (fromTo) {
+      const fromModel = sanitizeExtractedModel(fromTo[1]);
+      const toModel = sanitizeExtractedModel(fromTo[2]);
+      if (fromModel && toModel) return { fromModel, toModel };
+      continue;
+    }
+    const toOnly = MODEL_SWITCH_TO_RE.exec(event);
+    if (toOnly) {
+      const toModel = sanitizeExtractedModel(toOnly[1]);
+      if (toModel) return { fromModel: null, toModel };
+    }
   }
   return null;
 }
@@ -199,7 +213,8 @@ export function extractModelChange(text) {
 export function cleanModelName(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
-  if (!trimmed || trimmed.toLowerCase() === 'auto' || trimmed.toLowerCase() === 'unknown') {
+  if (!trimmed || trimmed.length > 96 || !/^[\p{L}\p{N}][\p{L}\p{N} ._()[\]+-]*$/u.test(trimmed)
+      || trimmed.toLowerCase() === 'auto' || trimmed.toLowerCase() === 'unknown') {
     return null;
   }
   return trimmed;

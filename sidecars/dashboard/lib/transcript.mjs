@@ -37,7 +37,7 @@ const VALID_SURFACES = new Set(['desktop', 'ide', 'cli']);
 function unquoteToolArg(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().replace(/^"+|"+$/g, '').trim();
-  return trimmed || null;
+  return cleanModelName(trimmed);
 }
 
 function parseEmbeddedJsonObject(text) {

@@ -1,7 +1,8 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { computeConversationMetrics } from '../sidecars/dashboard/lib/metrics.mjs';
+import { cleanModelName } from '../sidecars/dashboard/lib/models.mjs';
 import {
   GUID_RE,
   resolveSurfaceFromPath,
@@ -13,6 +14,7 @@ import {
   readConversationTranscript,
   readHookTimings,
 } from '../sidecars/dashboard/lib/transcript.mjs';
+import { assertRegularFile, ensurePrivateDataDirectory } from '../sidecars/dashboard/lib/storage.mjs';
 
 const MAX_TIMING_FILE_BYTES = 2 * 1024 * 1024;
 const KEEP_RECENT_LINES = 4000;
@@ -40,10 +42,7 @@ function resolvePluginDataDir(env = process.env) {
 }
 
 function cleanModel(modelName) {
-  if (typeof modelName !== 'string') return undefined;
-  const trimmed = modelName.trim();
-  if (!trimmed || trimmed.toLowerCase() === 'auto') return undefined;
-  return trimmed;
+  return cleanModelName(modelName) ?? undefined;
 }
 
 function formatCompactTokens(num) {
@@ -102,7 +101,7 @@ function buildRecord(payload, nowMs) {
   if (Number.isFinite(payload.executionNum)) {
     record.exec = payload.executionNum;
   }
-  if (typeof payload.terminationReason === 'string' && payload.terminationReason) {
+  if (typeof payload.terminationReason === 'string' && /^[a-z0-9_:-]{1,64}$/i.test(payload.terminationReason)) {
     record.reason = payload.terminationReason;
   }
   const model = cleanModel(payload.modelName);
@@ -203,11 +202,16 @@ async function main() {
     if (!record) return;
 
     const pluginDataDir = resolvePluginDataDir(process.env);
+    ensurePrivateDataDirectory(pluginDataDir);
     const timingsDir = join(pluginDataDir, 'timings');
-    mkdirSync(timingsDir, { recursive: true });
+    mkdirSync(timingsDir, { recursive: true, mode: 0o700 });
+    if (lstatSync(timingsDir).isSymbolicLink()) return;
+    chmodSync(timingsDir, 0o700);
     const filePath = join(timingsDir, `${convId}.jsonl`);
+    assertRegularFile(filePath);
     trimIfOversized(filePath);
-    appendFileSync(filePath, `${JSON.stringify(record)}\n`, 'utf8');
+    appendFileSync(filePath, `${JSON.stringify(record)}\n`, { encoding: 'utf8', mode: 0o600 });
+    chmodSync(filePath, 0o600);
 
     if (hookEventName === 'SessionStart') {
       const prefs = readPreferences({ ...process.env, PLUGIN_DATA: pluginDataDir });

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ensurePrivateDataDirectory } from '../sidecars/dashboard/lib/storage.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ function runHook(command, args, stdinPayload, env) {
 
 test('hooks record timing events via wrapper shell without storing raw user input', () => {
   const pluginData = mkdtempSync(join(tmpdir(), 'agy-hook-test-'));
+  ensurePrivateDataDirectory(pluginData);
   try {
     const convId = 'aaaaaaaa-1111-2222-3333-444444444444';
     const secretUserInput = 'SENSITIVE_USER_MESSAGE_MUST_NEVER_BE_LOGGED';
@@ -97,6 +99,7 @@ test('hooks record timing events via wrapper shell without storing raw user inpu
 
 test('SessionStart injects 0-token user_markdown pill for user sessions only and respects preferences', () => {
   const pluginData = mkdtempSync(join(tmpdir(), 'agy-hook-start-'));
+  ensurePrivateDataDirectory(pluginData);
   try {
     const convId = 'bbbbbbbb-1111-4111-8111-222222222222';
     const startRes = runHook(
@@ -160,7 +163,7 @@ test('PostInvocation emits 0-token >=85% context alert once per compaction cycle
 
     // Argon window = 131,072; 118,000 / 131,072 = 90.0% (>= 85%)
     const baseLines = [
-      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-11-15T10:00:00Z', content: 'The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Gemini 4 Argon (High).' },
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-11-15T10:00:00Z', content: '<USER_SETTINGS_CHANGE>The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Gemini 4 Argon (High).</USER_SETTINGS_CHANGE>' },
       { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-15T10:00:05Z', input_tokens: 18000, cache_read_tokens: 99000, output_tokens: 1000 },
     ];
     writeFileSync(transcriptPath, baseLines.map((l) => JSON.stringify(l)).join('\n') + '\n', 'utf8');
@@ -211,6 +214,7 @@ test('PostInvocation emits 0-token >=85% context alert once per compaction cycle
 
 test('hooks reject invalid conversationId and malformed stdin gracefully without blocking', () => {
   const pluginData = mkdtempSync(join(tmpdir(), 'agy-hook-safe-'));
+  ensurePrivateDataDirectory(pluginData);
   try {
     const traversal = runHook(
       'node',

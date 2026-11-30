@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { isValidModelKey, isValidPresetId } from './models.mjs';
 import { resolvePreferencesPath } from './paths.mjs';
+import { writePrivateJson } from './storage.mjs';
 
 const VALID_LOCALES = new Set(['zh-CN', 'en']);
 const MAX_OVERRIDES = 32;
@@ -11,6 +11,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   capacityOverrides: Object.freeze({}),
   sessionStartPill: true,
   inlineContextAlert: true,
+  showConversationTitles: false,
 });
 
 function sanitizeOverrides(input) {
@@ -25,10 +26,11 @@ function sanitizeOverrides(input) {
 }
 
 /**
- * Preferences schema v3:
+ * Preferences schema v4:
  * - `capacityOverrides[modelKey]`: per-model-family window overrides
  * - `sessionStartPill`: inject a 0-token `user_markdown` panel pill at `SessionStart`
  * - `inlineContextAlert`: inject a 0-token `user_markdown` warning once per compaction cycle at >=85%
+ * - `showConversationTitles`: opt in to exposing short user-message excerpts to authenticated UI
  */
 export function sanitizePreferences(input) {
   const obj = input && typeof input === 'object' ? input : {};
@@ -41,6 +43,7 @@ export function sanitizePreferences(input) {
     inlineContextAlert: typeof obj.inlineContextAlert === 'boolean'
       ? obj.inlineContextAlert
       : DEFAULT_PREFERENCES.inlineContextAlert,
+    showConversationTitles: obj.showConversationTitles === true,
   };
 }
 
@@ -73,6 +76,9 @@ export function writePreferences(patch, env = process.env) {
     inlineContextAlert: typeof body.inlineContextAlert === 'boolean'
       ? body.inlineContextAlert
       : current.inlineContextAlert,
+    showConversationTitles: typeof body.showConversationTitles === 'boolean'
+      ? body.showConversationTitles
+      : current.showConversationTitles,
   };
 
   const override = body.capacityOverride;
@@ -86,9 +92,6 @@ export function writePreferences(patch, env = process.env) {
 
   const sanitized = sanitizePreferences(next);
   const filePath = resolvePreferencesPath(env);
-  mkdirSync(dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.tmp`;
-  writeFileSync(tmpPath, JSON.stringify(sanitized, null, 2) + '\n', 'utf8');
-  renameSync(tmpPath, filePath);
+  writePrivateJson(filePath, sanitized);
   return sanitized;
 }

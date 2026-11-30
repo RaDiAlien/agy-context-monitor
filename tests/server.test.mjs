@@ -5,6 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServer } from '../sidecars/dashboard/main.mjs';
 
+function dashboardFetch(started) {
+  return (url, options = {}) => globalThis.fetch(url, {
+    ...options, headers: { ...options.headers, 'X-Sidecar-Token': started.token },
+  });
+}
+
 test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and persisted preferences', async () => {
   const appData = mkdtempSync(join(tmpdir(), 'agy-server-test-'));
   const convId = '33333333-4444-5555-6666-777777777777';
@@ -32,6 +38,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
   });
 
   const baseUrl = `http://127.0.0.1:${started.port}`;
+  const fetch = dashboardFetch(started);
 
   try {
     // HTML page + strict CSP
@@ -83,7 +90,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
 
     // Conversation picker gets a display-only title + kind
     assert.equal(convs.conversations[0].kind, 'user');
-    assert.equal(convs.conversations[0].title, 'hello world');
+    assert.equal(convs.conversations[0].title, undefined);
     assert.equal(history.conversations, undefined);
 
     // Per-model window override & chat-hint preferences
@@ -102,6 +109,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       locale: 'en',
       sessionStartPill: false,
       inlineContextAlert: true,
+      showConversationTitles: false,
       capacityOverrides: { 'gemini-4-carbon': '200k' },
     });
 
@@ -129,6 +137,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       locale: 'en',
       sessionStartPill: true,
       inlineContextAlert: true,
+      showConversationTitles: false,
       capacityOverrides: {},
     });
     const metricsReset = await (await fetch(`${baseUrl}/api/metrics?conversationId=${convId}`)).json();
@@ -151,7 +160,7 @@ test('auto-follow tracks newest active conversation and infers recent model when
   writeFileSync(
     join(appData, 'brain', oldConv, '.system_generated', 'logs', 'transcript.jsonl'),
     [
-      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T10:00:00Z', content: 'The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Gemini 4 Argon (High).' },
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T10:00:00Z', content: '<USER_SETTINGS_CHANGE>The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Gemini 4 Argon (High).</USER_SETTINGS_CHANGE>' },
       { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-11-15T10:01:00Z', input_tokens: 10000, cache_read_tokens: 0, output_tokens: 500, tool_calls: [] },
     ].map((x) => JSON.stringify(x)).join('\n') + '\n',
     'utf8'
@@ -175,6 +184,7 @@ test('auto-follow tracks newest active conversation and infers recent model when
     },
   });
 
+  const fetch = dashboardFetch(started);
   try {
     const res = await fetch(`http://127.0.0.1:${started.port}/api/metrics`);
     assert.equal(res.status, 200);
@@ -252,6 +262,7 @@ test('Aux Pane conversationId=latest overrides pinned ANTIGRAVITY_CONVERSATION_I
   };
 
   const started = await startServer({ port: 0, env });
+  const fetch = dashboardFetch(started);
   try {
     // Default Aux Pane call respects ANTIGRAVITY_CONVERSATION_ID
     const pinned = await (await fetch(`http://127.0.0.1:${started.port}/api/metrics`)).json();

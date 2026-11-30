@@ -12,6 +12,7 @@ import {
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertOwnedDataDirectory, assertSafeDirectoryLocation, ensurePrivateDataDirectory } from '../sidecars/dashboard/lib/storage.mjs';
 
 const PLUGIN_ID = 'agy-context-monitor';
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,7 @@ function resolvePaths() {
 }
 
 function assertSafeTargetOwnership(targetDir) {
+  assertSafeDirectoryLocation(targetDir);
   if (!existsSync(targetDir)) return;
 
   const lst = lstatSync(targetDir);
@@ -62,6 +64,7 @@ function install() {
   }
 
   assertSafeTargetOwnership(targetDir);
+  ensurePrivateDataDirectory(dataDir);
 
   const stageDir = `${targetDir}.staging-${process.pid}`;
   if (existsSync(stageDir)) {
@@ -105,6 +108,8 @@ function install() {
 function uninstall({ purgeData = false } = {}) {
   const { targetDir, dataDir } = resolvePaths();
   assertSafeTargetOwnership(targetDir);
+  // Validate every destructive target before removing anything.
+  if (purgeData && existsSync(dataDir)) assertOwnedDataDirectory(dataDir);
 
   if (existsSync(targetDir)) {
     rmSync(targetDir, { recursive: true, force: true });

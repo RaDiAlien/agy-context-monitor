@@ -76,7 +76,7 @@ test('transcript & metrics compute context breakdown, multi-tool duration, and n
       { step_index: 3, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: '2026-11-15T10:00:11Z' },
       // Step 4: model switch + no-tool response WITHOUT hook timing -> must NOT subtract step 5 (+2 hours human idle!)
       { step_index: 4, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-11-15T10:00:15Z', input_tokens: 4000, cache_read_tokens: 16000, output_tokens: 600, tool_calls: [] },
-      { step_index: 5, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T12:00:15Z', content: 'The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Orchestrator (Carbon).' },
+      { step_index: 5, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T12:00:15Z', content: '<USER_SETTINGS_CHANGE>The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Orchestrator (Carbon).</USER_SETTINGS_CHANGE>' },
       // Step 6: no-tool response WITH hook timing (2.5s for 500 tokens = 200.0 tok/s)
       { step_index: 6, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-11-15T12:00:16Z', input_tokens: 5000, cache_read_tokens: 95000, output_tokens: 500, tool_calls: [] },
     ];
@@ -265,7 +265,7 @@ test('CHECKPOINT parsing calibrates effective ceiling and handles pre/post compa
     const transcriptFile = join(tempRoot, 'transcript.jsonl');
 
     const lines = [
-      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T10:00:00Z', content: 'The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Orchestrator (Carbon).' },
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-11-15T10:00:00Z', content: '<USER_SETTINGS_CHANGE>The user changed setting `Model Selection` from Gemini 4 Hydrogen (XHigh) to Orchestrator (Carbon).</USER_SETTINGS_CHANGE>' },
       { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-11-15T10:05:00Z', input_tokens: 242829, cache_read_tokens: 0, output_tokens: 17142, tool_calls: [{ id: 't1' }] },
       { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: '2026-11-15T10:05:20Z' },
       { step_index: 3, source: 'SYSTEM', type: 'CHECKPOINT', status: 'DONE', created_at: '2026-11-15T10:06:00Z', input_tokens: 251636, cache_read_tokens: 0, output_tokens: 7080 },

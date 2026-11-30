@@ -7,7 +7,7 @@ Clean, zero-dependency, maintainable context-window and observed TPS monitor plu
 Unlike DOM-injection or internal Language Server RPC probing tools (`app.asar` patching / `DevToolsActivePort` / undocumented gRPC endpoints), **AGY Context Monitor** uses exclusively documented Antigravity 2.x plugin interfaces:
 
 1. **Plugin, Auxiliary Sidecar UI & Bundled Skill** (`plugin.json` + `sidecars/dashboard/sidecar.json` + `skills/context-monitor/SKILL.md` + `sidecar_sdk`):
-   Renders cleanly inside Antigravity's native auxiliary side pane (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`) with read-only permissions (`"allows_user_interactions": false`), supports one-click conversation jump (`window.sidecar.ui.toggleConversation`), and ships a native `context-monitor` skill backing its `suggestedPrompts`.
+   Renders inside Antigravity's native auxiliary side pane (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`), supports one-click conversation jump (`window.sidecar.ui.toggleConversation`), and ships a native `context-monitor` skill backing its `suggestedPrompts`. The dashboard does not expose agent send-message or new-conversation APIs. `allows_user_interactions: false` is an agent setting, not a filesystem read-only sandbox: the Node process reads transcripts and writes its own plugin data.
 2. **Multi-Surface Session Transcript Telemetry** (`~/.gemini/{antigravity,antigravity-ide,antigravity-cli}/brain/<conversationId>/.system_generated/logs/transcript.jsonl`):
    Reads documented token accounting (`input_tokens`, `cache_read_tokens`, `output_tokens`), step status, `CHECKPOINT` compaction summaries, tool call counts, `<USER_SETTINGS_CHANGE>` model switches, and subagent/swarm `sender=<uuid>` parent links across Desktop, IDE, and CLI surfaces.
    - `contextUsedTokens = input_tokens + cache_read_tokens + output_tokens` (uncached input + cached prompt prefix + retained step output)
@@ -20,7 +20,19 @@ Unlike DOM-injection or internal Language Server RPC probing tools (`app.asar` p
 > **Note on Timing, Cost & Privacy Scope**
 > - Observed TPS reflects end-to-end step generation speed (`output_tokens / elapsedSec`), including model reasoning/TTFT when included in the invocation step duration.
 > - USD cost & prompt-cache savings are reference estimates based on public per-million-token API pricing tiers; account-level 5h/weekly quota bars are intentionally omitted because Antigravity does not expose a documented billing quota API.
-> - No raw prompt, user message, full personal directory path, or thinking text is ever cached, logged by hooks, or served via HTTP APIs. Conversation picker titles (max 28 chars) live in process memory only.
+> - Full prompts and thinking text are read transiently while parsing local transcripts; they are not intentionally persisted in the derived cache or hook logs. Stored telemetry includes conversation IDs, model names, timestamps, usage counts and workspace folder basenames, which can still be sensitive.
+> - Conversation titles are **off by default**. Enabling “Conversation titles” in dashboard settings exposes the first 28 characters of the first user message to the authenticated dashboard. Titles remain in process memory and are not written to the usage cache.
+> - Model changes are parsed only from bounded `USER_SETTINGS_CHANGE` blocks outside `USER_REQUEST`, with recognized model-name formats. Unwrapped legacy prose and unknown custom display names are ignored; hook model IDs remain a fallback. Text-only transcript metadata is not cryptographic proof of which model ran.
+
+## Security and access
+
+- All telemetry reads and preference writes require an `X-Sidecar-Token` header. Managed sidecars require Antigravity's `ANTIGRAVITY_SIDECAR_UI_TOKEN` and fail closed if it is absent. The plugin guards GET APIs as well as POST APIs, independently of the SDK's defaults.
+- Standalone mode binds only to `127.0.0.1`, generates a new 256-bit token at startup, and prints the complete dashboard link. Open that full link, including `#token=…`. The browser removes the fragment and keeps the credential in per-tab session storage for reloads. Restarting the server invalidates old links. The token is not embedded in public HTML/JavaScript or API query parameters; treat the terminal link as a credential.
+- Standalone requests validate `Host`, `Origin` when present, and cross-site Fetch Metadata. Managed API authentication uses the host token so authenticated host gateways remain compatible. Preference updates require a JSON object and are limited to 16 KiB of request-body bytes in both modes. Errors return generic messages without local paths or stack traces.
+- Plugin data uses a dedicated directory with an ownership marker, mode `0700`, and new JSON/timing files use `0600`. Existing standard `plugin_data/agy-context-monitor` directories containing only recognized legacy files are adopted automatically on the next write. Custom `PLUGIN_DATA` directories must be empty on first use or already marked as owned.
+- `uninstall --purge-data` checks the marker and rejects symlinked or protected directories **before removing the installation**. Unmarked legacy data must first be initialized by running this version; otherwise uninstall without `--purge-data` retains it. The previous derived usage-cache format is rebuilt on the next telemetry query.
+
+These controls protect the dashboard's HTTP boundary and accidental cleanup. They do not isolate it from other code running with your macOS user permissions, and the raw Antigravity transcripts remain outside this plugin's storage.
 
 ## What the dashboard shows (and how it decides)
 
@@ -78,6 +90,6 @@ npm run status
 # Uninstall plugin (add -- --purge-data to also delete plugin_data)
 npm run uninstall-plugin
 
-# Run standalone dashboard preview in a browser (http://127.0.0.1:4789)
+# Run standalone dashboard; open the complete token-bearing link printed in the terminal
 npm start
 ```

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,6 +14,7 @@ import {
 import { readPreferences, writePreferences } from './lib/preferences.mjs';
 import { readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
 import { computeUsageRollup } from './lib/usage-rollup.mjs';
+import { checkRequest, readJsonBody } from './lib/http-security.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(__dirname, 'public');
@@ -27,24 +29,39 @@ const CSP_HEADER = [
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'none'",
+  "form-action 'none'",
 ].join('; ');
 
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
 };
 
 const STANDALONE_PRELOAD_JS = `(() => {
   const params = new URLSearchParams(window.location.search);
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  let token = fragment.get('token') || '';
+  try {
+    if (token) sessionStorage.setItem('agy-context-monitor-token', token);
+    else token = sessionStorage.getItem('agy-context-monitor-token') || '';
+  } catch { /* Per-tab persistence is optional. */ }
+  if (fragment.has('token')) {
+    fragment.delete('token');
+    history.replaceState(null, '', window.location.pathname + window.location.search + (fragment.size ? '#' + fragment : ''));
+  }
   window.sidecar = window.sidecar || {
     conversationId: params.get('conversationId') || '',
     projectId: '',
     fetch(url, opts = {}) {
+      const target = new URL(url, window.location.href);
+      if (target.origin !== window.location.origin) throw new Error('Cross-origin request blocked');
       const headers = new Headers(opts.headers || {});
+      if (token) headers.set('X-Sidecar-Token', token);
       if (opts.body !== undefined && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
-      return fetch(url, { ...opts, headers });
+      return fetch(url, { ...opts, headers, redirect: 'error' });
     },
     getWorkspaceUris() { return []; },
     onWorkspaceChange() {},
@@ -180,7 +197,8 @@ export function createDashboardService({ env = process.env } = {}) {
     },
 
     getConversations() {
-      const rollup = computeUsageRollup({ env, persistCache: true, withHeaders: true });
+      const prefs = readPreferences(env);
+      const rollup = computeUsageRollup({ env, persistCache: true, withHeaders: prefs.showConversationTitles });
       return jsonReply(200, {
         conversations: rollup.conversations,
       });
@@ -226,85 +244,42 @@ function toSdkResponse(ResponseClass, result) {
  * Start either the official `SidecarApp` server (when managed by Antigravity)
  * or a localhost-only standalone HTTP server for local preview and testing.
  */
-export async function startServer({ env = process.env, port } = {}) {
+export async function startServer({ env = process.env, port, sidecarSdk } = {}) {
   const service = createDashboardService({ env });
+  const managed = Boolean(env.ANTIGRAVITY_SIDECAR_WEB_PORT);
+  const token = managed ? env.ANTIGRAVITY_SIDECAR_UI_TOKEN : randomBytes(32).toString('hex');
+  if (typeof token !== 'string' || !token.trim() || token.length > 512) {
+    throw new Error('A sidecar UI token is required; refusing to serve unauthenticated APIs.');
+  }
 
-  if (env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
-    const { SidecarApp, Response: SdkResponse } = await loadSidecarSdk(env);
+  if (managed) {
+    const { SidecarApp, Response: SdkResponse } = sidecarSdk ?? await loadSidecarSdk(env);
     const app = new SidecarApp();
 
     for (const path of ['/', '/styles.css', '/app.js', '/logo.svg']) {
       app.page(path, () => toSdkResponse(SdkResponse, service.getPage(path)));
     }
 
-    app.api('/api/metrics', (data) => toSdkResponse(SdkResponse, service.getMetrics(data)), 'GET');
-    app.api('/api/conversations', () => toSdkResponse(SdkResponse, service.getConversations()), 'GET');
-    app.api('/api/history', () => toSdkResponse(SdkResponse, service.getHistory()), 'GET');
-    app.api('/api/preferences', () => toSdkResponse(SdkResponse, service.getPreferences()), 'GET');
-    app.api('/api/preferences', (data) => toSdkResponse(SdkResponse, service.updatePreferences(data)), 'POST');
-
-    const server = app.run();
+    const server = await app.run();
+    // Reuse the official preload/UI bridge, with our guard in front of *every* API.
+    // Only /preload.js is delegated: unused SDK send-message/new-conversation APIs stay unreachable.
+    if (!server?.listeners || !server?.removeAllListeners || !server?.on) {
+      await app.close();
+      throw new Error('Unsupported sidecar SDK HTTP transport; refusing unguarded access.');
+    }
+    const sdkHandlers = server.listeners('request');
+    server.removeAllListeners('request');
+    server.on('request', createHttpHandler({ service, token, env, server, standalone: false,
+      preload: (req, res) => Promise.all(sdkHandlers.map((handler) => handler.call(server, req, res))),
+    }));
+    configureServer(server);
     return { mode: 'sidecar', app, server };
   }
 
   const listenPort = port !== undefined ? port : Number(env.PORT || 4789);
-  const server = createServer((req, res) => {
-    const url = new URL(req.url || '/', 'http://127.0.0.1');
-
-    if (req.method === 'GET' && url.pathname === '/preload.js') {
-      res.writeHead(200, {
-        'Content-Type': 'application/javascript; charset=utf-8',
-        ...SECURITY_HEADERS,
-      });
-      res.end(STANDALONE_PRELOAD_JS);
-      return;
-    }
-
-    if (req.method === 'GET' && ['/', '/styles.css', '/app.js', '/logo.svg'].includes(url.pathname)) {
-      const page = service.getPage(url.pathname);
-      res.writeHead(page.status, { 'Content-Type': page.contentType, ...page.headers });
-      res.end(page.body);
-      return;
-    }
-
-    const sendReply = (reply) => {
-      res.writeHead(reply.status, { 'Content-Type': reply.contentType, ...reply.headers });
-      res.end(reply.body);
-    };
-
-    if (req.method === 'GET') {
-      const query = Object.fromEntries(url.searchParams.entries());
-      if (url.pathname === '/api/metrics') return sendReply(service.getMetrics(query));
-      if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
-      if (url.pathname === '/api/history') return sendReply(service.getHistory());
-      if (url.pathname === '/api/preferences') return sendReply(service.getPreferences());
-    }
-
-    if (req.method === 'POST' && url.pathname === '/api/preferences') {
-      let body = '';
-      let aborted = false;
-      req.on('data', (chunk) => {
-        body += chunk;
-        if (body.length > 16384) {
-          aborted = true;
-          sendReply(jsonReply(413, { error: 'payload_too_large' }));
-          req.destroy();
-        }
-      });
-      req.on('end', () => {
-        if (aborted) return;
-        try {
-          const parsed = body.trim() ? JSON.parse(body) : {};
-          sendReply(service.updatePreferences(parsed));
-        } catch {
-          sendReply(jsonReply(400, { error: 'invalid_json' }));
-        }
-      });
-      return;
-    }
-
-    sendReply(jsonReply(404, { error: 'not_found' }));
-  });
+  const server = createServer();
+  server.on('request', createHttpHandler({ service, token, env, server, standalone: true }));
+  configureServer(server);
 
   await new Promise((resolvePromise, rejectPromise) => {
     server.once('error', rejectPromise);
@@ -314,9 +289,86 @@ export async function startServer({ env = process.env, port } = {}) {
     });
   });
 
-  const addr = server.address();
-  const actualPort = typeof addr === 'object' && addr ? addr.port : listenPort;
-  return { mode: 'standalone', server, port: actualPort };
+  const actualPort = server.address().port;
+  return { mode: 'standalone', server, port: actualPort, token,
+    url: `http://127.0.0.1:${actualPort}/#token=${token}` };
+}
+
+function configureServer(server) {
+  server.requestTimeout = 15_000;
+  server.headersTimeout = 10_000;
+  server.keepAliveTimeout = 5_000;
+}
+
+function createHttpHandler({ service, token, env, server, standalone, preload }) {
+  return async (req, res) => {
+    const sendReply = (reply) => {
+      if (res.destroyed || res.writableEnded) return;
+      res.writeHead(reply.status, { 'Content-Type': reply.contentType, ...reply.headers });
+      res.end(reply.body);
+    };
+    try {
+      const checked = checkRequest(req, { token, port: server.address()?.port, standalone });
+      if (checked.error) {
+        req.resume();
+        return sendReply(jsonReply(checked.status, { error: checked.error }));
+      }
+      const { url } = checked;
+
+      if (req.method === 'GET' && url.pathname === '/preload.js') {
+        if (preload) {
+          for (const [key, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(key, value);
+          return await preload(req, res);
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/javascript; charset=utf-8',
+          ...SECURITY_HEADERS,
+        });
+        res.end(STANDALONE_PRELOAD_JS);
+        return;
+      }
+
+      if (req.method === 'GET' && ['/', '/styles.css', '/app.js', '/logo.svg'].includes(url.pathname)) {
+        const page = service.getPage(url.pathname);
+        if (standalone && url.pathname === '/') {
+          page.headers['Content-Security-Policy'] += "; frame-ancestors 'none'";
+          page.headers['X-Frame-Options'] = 'DENY';
+        }
+        res.writeHead(page.status, { 'Content-Type': page.contentType, ...page.headers });
+        res.end(page.body);
+        return;
+      }
+
+      if (req.method === 'GET') {
+        const query = Object.fromEntries(url.searchParams.entries());
+        if (url.pathname === '/api/metrics') return sendReply(service.getMetrics(query));
+        if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
+        if (url.pathname === '/api/history') return sendReply(service.getHistory());
+        if (url.pathname === '/api/preferences') return sendReply(service.getPreferences());
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/preferences') {
+        const parsed = await readJsonBody(req);
+        return sendReply(service.updatePreferences(parsed));
+      }
+
+      if (!standalone && req.method === 'POST' && url.pathname === '/_sidecar/get-conversation-metadata') {
+        const parsed = await readJsonBody(req);
+        if (!isValidConversationId(parsed.conversationId) || parsed.conversationId !== env.ANTIGRAVITY_CONVERSATION_ID) {
+          return sendReply(jsonReply(400, { error: 'invalid_conversation_id' }));
+        }
+        // The official preload only needs projectId. Do not expose titles or invoke agentapi.
+        return sendReply(jsonReply(200, { response: { conversationMetadata: {
+          metadata: { projectId: env.ANTIGRAVITY_PROJECT_ID || '' },
+        } } }));
+      }
+
+      sendReply(jsonReply(404, { error: 'not_found' }));
+    } catch (err) {
+      req.resume();
+      sendReply(jsonReply(err.status || 500, { error: err.publicError || 'internal_error' }));
+    }
+  };
 }
 
 function isMainModule() {
@@ -332,7 +384,7 @@ if (isMainModule()) {
   startServer()
     .then((started) => {
       if (started.mode === 'standalone') {
-        console.log(`AGY Context Monitor standalone dashboard: http://127.0.0.1:${started.port}`);
+        console.log(`AGY Context Monitor standalone dashboard: ${started.url}`);
       }
     })
     .catch((err) => {

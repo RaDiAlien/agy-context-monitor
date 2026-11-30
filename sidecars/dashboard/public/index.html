@@ -33,6 +33,7 @@
     </nav>
 
     <main class="content">
+      <p class="alert hidden" id="connection-status" role="alert"></p>
       <!-- Tab 1: Live -->
       <section id="panel-live" class="panel active">
         <article class="card">
@@ -88,6 +89,10 @@
                   <button type="button" class="preset-pill" id="toggle-session-pill"></button>
                   <button type="button" class="preset-pill" id="toggle-context-alert"></button>
                 </div>
+              </div>
+              <div class="settings-sub">
+                <button type="button" class="preset-pill" id="toggle-conversation-titles"></button>
+                <p class="hint-line" data-i18n="titlesPrivacyNote">开启后，会向已授权的面板提供首条消息前 28 个字符作为标题。</p>
               </div>
             </div>
           </details>

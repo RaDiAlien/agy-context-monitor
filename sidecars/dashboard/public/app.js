@@ -36,6 +36,11 @@
       pillToggleOff: '💬 新会话入口 · 关',
       alertToggleOn: '🔔 85% 预警 · 开',
       alertToggleOff: '🔔 85% 预警 · 关',
+      titlesToggleOn: '显示会话标题 · 开',
+      titlesToggleOff: '显示会话标题 · 关',
+      titlesPrivacyNote: '开启后，会向已授权的面板提供首条消息前 28 个字符作为标题。',
+      authRequired: '访问凭证无效。请重新打开侧栏，或使用终端显示的完整链接打开独立面板。',
+      connectionFailed: '暂时无法读取监控数据，请稍后刷新。',
       observedTps: '生成速率',
       recentHint: '近 5 个有效步的加权平均',
       latestTps: '最新一步',
@@ -141,6 +146,11 @@
       pillToggleOff: '💬 Session pill · Off',
       alertToggleOn: '🔔 85% alert · On',
       alertToggleOff: '🔔 85% alert · Off',
+      titlesToggleOn: 'Conversation titles · On',
+      titlesToggleOff: 'Conversation titles · Off',
+      titlesPrivacyNote: 'When enabled, the authorized dashboard receives the first 28 characters of the first message as a title.',
+      authRequired: 'Access token is invalid. Reopen the side pane, or open the complete link printed in the terminal for standalone mode.',
+      connectionFailed: 'Unable to read telemetry. Please refresh shortly.',
       observedTps: 'Output speed',
       recentHint: 'Weighted over the last 5 valid steps',
       latestTps: 'Latest step',
@@ -314,10 +324,15 @@
   });
 
   async function apiFetch(url, options) {
-    if (window.sidecar?.fetch) {
-      return window.sidecar.fetch(url, options);
+    const response = await (window.sidecar?.fetch ? window.sidecar.fetch(url, options) : fetch(url, options));
+    const status = $('connection-status');
+    if (!response.ok) {
+      status.textContent = t(response.status === 401 ? 'authRequired' : 'connectionFailed');
+      status.classList.remove('hidden');
+    } else {
+      status.classList.add('hidden');
     }
-    return fetch(url, options);
+    return response;
   }
 
   // ---------------------------------------------------------------- charts
@@ -495,6 +510,11 @@
     alertBtn.textContent = alertOn ? t('alertToggleOn') : t('alertToggleOff');
     alertBtn.className = `preset-pill${alertOn ? ' active' : ''}`;
     alertBtn.onclick = () => updatePreference({ inlineContextAlert: !alertOn });
+    const titlesOn = prefs.showConversationTitles === true;
+    const titlesBtn = $('toggle-conversation-titles');
+    titlesBtn.textContent = t(titlesOn ? 'titlesToggleOn' : 'titlesToggleOff');
+    titlesBtn.className = `preset-pill${titlesOn ? ' active' : ''}`;
+    titlesBtn.onclick = () => updatePreference({ showConversationTitles: !titlesOn });
   }
 
   function renderAlerts(data) {
@@ -987,6 +1007,7 @@
       });
       if (!res.ok) return;
       const prefs = await res.json();
+      if (typeof patch.showConversationTitles === 'boolean') await refreshConversations();
       if (prefs.locale && prefs.locale !== state.locale) {
         state.locale = prefs.locale;
         applyLocaleTexts();

@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   cleanModelName,
   estimateTokenCost,
@@ -17,8 +17,9 @@ import {
   resolveUsageCachePath,
 } from './paths.mjs';
 import { readConversationHeader, readConversationTranscript, readHookTimings } from './transcript.mjs';
+import { writePrivateJson } from './storage.mjs';
 
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 export const AGENT_MODEL_LABEL = '__agents__';
 export const UNKNOWN_MODEL_LABEL = 'Unknown';
 const UTC8_OFFSET_MS = 8 * 3600 * 1000;
@@ -184,23 +185,20 @@ function summarizeTranscriptForCache(parsed, surface = 'desktop') {
 
 function loadUsageCache(cachePath) {
   try {
-    if (!existsSync(cachePath)) return { version: CACHE_VERSION, files: {} };
+    if (!existsSync(cachePath)) return { cache: { version: CACHE_VERSION, files: {} }, needsRewrite: false };
     const parsed = JSON.parse(readFileSync(cachePath, 'utf8'));
     if (parsed?.version === CACHE_VERSION && parsed.files && typeof parsed.files === 'object') {
-      return parsed;
+      return { cache: parsed, needsRewrite: false };
     }
   } catch {
     // Corrupt cache is safely rebuilt from transcripts.
   }
-  return { version: CACHE_VERSION, files: {} };
+  return { cache: { version: CACHE_VERSION, files: {} }, needsRewrite: true };
 }
 
 function saveUsageCacheAtomic(cachePath, cacheObj) {
   try {
-    mkdirSync(dirname(cachePath), { recursive: true });
-    const tmpPath = `${cachePath}.${process.pid}.tmp`;
-    writeFileSync(tmpPath, JSON.stringify(cacheObj), 'utf8');
-    renameSync(tmpPath, cachePath);
+    writePrivateJson(cachePath, cacheObj);
   } catch {
     // Non-fatal: cache write errors do not break API reads.
   }
@@ -249,8 +247,8 @@ export function computeUsageRollup({
 } = {}) {
   const roots = resolveAllAppDataRoots(env);
   const cachePath = resolveUsageCachePath(env);
-  const cache = loadUsageCache(cachePath);
-  let dirty = false;
+  const { cache, needsRewrite } = loadUsageCache(cachePath);
+  let dirty = needsRewrite;
 
   const discovered = new Map();
   for (const root of roots) {
