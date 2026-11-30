@@ -6,8 +6,8 @@ import { attachTip, heatmap, mdIcon, stackedBars } from './charts.js';
 const RANGES = [1, 7, 14, 30, 90];
 const RANKS = ['model', 'workspace', 'session', 'surface'];
 
-function kpi(label, value, sub, tip) {
-  const node = el('div.tile', el('div.tile-label', label), el('div.tile-value', el('span.num', value)), sub ? el('div.tile-sub', sub) : null);
+function kpi(label, value, tip) {
+  const node = el('div.tile', el('div.tile-label', label), el('div.tile-value', el('span.num', value)));
   if (tip) attachTip(node, tip);
   return node;
 }
@@ -240,12 +240,12 @@ export function renderUsage(container, history, ctx) {
   const tot = range.totals;
   const perDay = range.days > 1 && tot.activeDays ? tot.freshTokens / tot.activeDays : null;
   const kpis = el('div.tiles',
-    kpi(t('freshInOut'), formatTokens(tot.freshTokens), perDay ? fmt('perActiveDay', { v: formatTokens(perDay) }) : fmt('callsCount', { n: tot.steps }),
-      fmt('kpiFreshTip', { input: formatTokens(tot.inputTokens), out: formatTokens(tot.outputTokens) })),
+    kpi(t('freshInOut'), formatTokens(tot.freshTokens),
+      `${perDay ? fmt('perActiveDay', { v: formatTokens(perDay) }) : fmt('callsCount', { n: tot.steps })}\n${fmt('kpiFreshTip', { input: formatTokens(tot.inputTokens), out: formatTokens(tot.outputTokens) })}`),
     kpi(t('output'), formatTokens(tot.outputTokens), fmt('callsCount', { n: tot.steps })),
     kpi(t('cacheRead'), formatTokens(tot.cacheReadTokens), fmt('hitRate', { v: tot.cacheHitRate })),
-    kpi(t('estCost'), formatUsd(tot.estimatedCostUsd), tot.cacheSavedUsd >= 0.01 ? fmt('savedPct', { usd: formatUsd(tot.cacheSavedUsd), pct: tot.cacheSavedPercent }) : null,
-      t('costTip')),
+    kpi(t('estCost'), formatUsd(tot.estimatedCostUsd),
+      [tot.cacheSavedUsd >= 0.01 ? fmt('savedPct', { usd: formatUsd(tot.cacheSavedUsd), pct: tot.cacheSavedPercent }) : '', t('costTip')].filter(Boolean).join('\n')),
   );
 
   const rankLabels = t('ranks');

@@ -105,6 +105,9 @@ npm start
 
 ## Changelog
 
+### 1.5.3
+- Declutter: folded Usage KPI secondary lines (per-day average, call count, cache hit rate, cache savings) into each tile's hover tooltip, and moved the Overview auto-compaction forecast into the context percentage ring hover tooltip.
+
 ### 1.5.2
 - Layout & geometry polish:
   - Compacted the 4 KPI tiles (Overview & Usage) into a single horizontal 4-column row, moving live prompt-cache TTL, call/thinking share, and subagent counts into their respective hover tooltips.

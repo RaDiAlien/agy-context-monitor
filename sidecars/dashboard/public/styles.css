@@ -420,13 +420,6 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
   gap: 8px 12px; margin-top: 8px;
 }
 .hero-bar-foot .legend { margin-top: 0; }
-.forecast {
-  display: flex; gap: 6px; align-items: center;
-  margin-top: 12px; padding-top: 10px;
-  border-top: 1px solid var(--line);
-  font-size: 0.84rem; color: var(--muted-fg);
-}
-.forecast-icon { display: inline-flex; flex: none; color: var(--muted-fg); }
 @container content (max-width: 340px) {
   .hero-main { flex-direction: column; align-items: stretch; }
   .hero-ring { align-self: center; }

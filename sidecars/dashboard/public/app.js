@@ -1643,7 +1643,7 @@ function heroAlert(data) {
   return null;
 }
 
-function forecastText(data) {
+function forecastTip(data) {
   const f = data.forecast || {};
   const ctx = data.context || {};
   if (ctx.switchPending || ctx.justCompacted || data.conversationKind === 'agent') return null;
@@ -1660,11 +1660,10 @@ function forecastText(data) {
   } else {
     text = fmt('forecastSteps', { steps: capN(steps) });
   }
-  const node = el('div.forecast', el('span.forecast-icon', mdIcon('schedule', 14)), text);
-  attachTip(node, fmt('forecastTip', {
+  const pace = fmt('forecastTip', {
     step: formatTokens(f.avgGrowthPerStep || 0), turn: formatTokens(f.avgGrowthPerTurn || 0), ns: f.sampleSteps || 0, nt: f.sampleTurns || 0,
-  }));
-  return node;
+  });
+  return `${text}\n${pace}`;
 }
 
 function renderHandoffButton(data, ctx) {
@@ -1730,14 +1729,17 @@ function renderHero(data, width, viewCtx) {
   if (modelTip) attachTip(modelNode, modelTip);
 
   const pressureLabel = t('pressure')[pressure] || pressure;
+  const ringWrap = el('div.hero-ring', ring({
+    percent: rawPct,
+    pressure,
+    size: ringSize,
+    center: `${Math.min(999, rawPct).toFixed(rawPct >= 100 ? 0 : 1)}%`,
+    sub: pressureLabel,
+  }));
+  const ringTip = forecastTip(data) || `${formatTokens(ctx.usedTokens || 0)} / ${formatCapacity(cap)} (${rawPct.toFixed(1)}%)`;
+  attachTip(ringWrap, ringTip);
   const main = el('div.hero-main',
-    el('div.hero-ring', ring({
-      percent: rawPct,
-      pressure,
-      size: ringSize,
-      center: `${Math.min(999, rawPct).toFixed(rawPct >= 100 ? 0 : 1)}%`,
-      sub: pressureLabel,
-    })),
+    ringWrap,
     el('div.hero-info',
       titleNode,
       modelNode,
@@ -1767,7 +1769,6 @@ function renderHero(data, width, viewCtx) {
         renderHandoffButton(data, viewCtx),
       ),
     ),
-    forecastText(data),
     heroAlert(data),
   );
 }
@@ -2610,8 +2611,8 @@ const { attachTip, heatmap, mdIcon, stackedBars } = __m["charts.js"];
 const RANGES = [1, 7, 14, 30, 90];
 const RANKS = ['model', 'workspace', 'session', 'surface'];
 
-function kpi(label, value, sub, tip) {
-  const node = el('div.tile', el('div.tile-label', label), el('div.tile-value', el('span.num', value)), sub ? el('div.tile-sub', sub) : null);
+function kpi(label, value, tip) {
+  const node = el('div.tile', el('div.tile-label', label), el('div.tile-value', el('span.num', value)));
   if (tip) attachTip(node, tip);
   return node;
 }
@@ -2844,12 +2845,12 @@ function renderUsage(container, history, ctx) {
   const tot = range.totals;
   const perDay = range.days > 1 && tot.activeDays ? tot.freshTokens / tot.activeDays : null;
   const kpis = el('div.tiles',
-    kpi(t('freshInOut'), formatTokens(tot.freshTokens), perDay ? fmt('perActiveDay', { v: formatTokens(perDay) }) : fmt('callsCount', { n: tot.steps }),
-      fmt('kpiFreshTip', { input: formatTokens(tot.inputTokens), out: formatTokens(tot.outputTokens) })),
+    kpi(t('freshInOut'), formatTokens(tot.freshTokens),
+      `${perDay ? fmt('perActiveDay', { v: formatTokens(perDay) }) : fmt('callsCount', { n: tot.steps })}\n${fmt('kpiFreshTip', { input: formatTokens(tot.inputTokens), out: formatTokens(tot.outputTokens) })}`),
     kpi(t('output'), formatTokens(tot.outputTokens), fmt('callsCount', { n: tot.steps })),
     kpi(t('cacheRead'), formatTokens(tot.cacheReadTokens), fmt('hitRate', { v: tot.cacheHitRate })),
-    kpi(t('estCost'), formatUsd(tot.estimatedCostUsd), tot.cacheSavedUsd >= 0.01 ? fmt('savedPct', { usd: formatUsd(tot.cacheSavedUsd), pct: tot.cacheSavedPercent }) : null,
-      t('costTip')),
+    kpi(t('estCost'), formatUsd(tot.estimatedCostUsd),
+      [tot.cacheSavedUsd >= 0.01 ? fmt('savedPct', { usd: formatUsd(tot.cacheSavedUsd), pct: tot.cacheSavedPercent }) : '', t('costTip')].filter(Boolean).join('\n')),
   );
 
   const rankLabels = t('ranks');
