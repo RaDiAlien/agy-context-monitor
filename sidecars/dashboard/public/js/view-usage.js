@@ -232,7 +232,7 @@ export function renderUsage(container, history, ctx) {
     }, rangeLabels[d])));
 
   const range = history?.range;
-  if (!range || range.days !== currentRange || (range.offset || 0) !== (ctx.state.historyOffset || 0)) {
+  if (!range) {
     mount(container, rangeControl, el('div.skeleton-stack', el('div.skeleton.sk-row'), el('div.skeleton.sk-card'), el('div.skeleton.sk-card')));
     return;
   }

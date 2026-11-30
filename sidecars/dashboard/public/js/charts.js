@@ -289,7 +289,7 @@ export function stackedBars(bars, { width = 360, height = 150, scale = 'linear',
 
   const colW = plotW / bars.length;
   const barW = Math.max(2, Math.min(28, colW * 0.72));
-  const every = labelEvery ?? Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 46))));
+  const every = labelEvery ?? Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 54))));
   bars.forEach((bar, i) => {
     const x = left + i * colW + (colW - barW) / 2;
     const total = totals[i];
@@ -312,7 +312,7 @@ export function stackedBars(bars, { width = 360, height = 150, scale = 'linear',
     if (bar.tip) attachTip(group, bar.tip);
     root.appendChild(group);
     if (i % every === 0 || i === bars.length - 1) {
-      if (i === bars.length - 1 && i % every !== 0 && (i % every) < every / 2) return;
+      if (i !== bars.length - 1 && bars.length - 1 - i < Math.ceil(every * 0.7)) return;
       const isLast = i === bars.length - 1;
       const isFirst = i === 0;
       const anchor = isLast ? 'end' : (isFirst && colW < 28 ? 'start' : 'middle');

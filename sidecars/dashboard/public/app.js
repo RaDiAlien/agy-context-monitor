@@ -896,10 +896,11 @@ function $(id) {
   return document.getElementById(id);
 }
 
-/** Replace a container's children in one go (keeps scroll position of the container). */
+/** Atomically replace a container's children in one DOM operation (no intermediate height collapse). */
 function mount(container, ...children) {
-  clear(container);
-  appendChildren(container, children);
+  const frag = document.createDocumentFragment();
+  appendChildren(frag, children);
+  container.replaceChildren(frag);
   return container;
 }
 
@@ -1224,7 +1225,7 @@ function stackedBars(bars, { width = 360, height = 150, scale = 'linear', fmt = 
 
   const colW = plotW / bars.length;
   const barW = Math.max(2, Math.min(28, colW * 0.72));
-  const every = labelEvery ?? Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 46))));
+  const every = labelEvery ?? Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(plotW / 54))));
   bars.forEach((bar, i) => {
     const x = left + i * colW + (colW - barW) / 2;
     const total = totals[i];
@@ -1247,7 +1248,7 @@ function stackedBars(bars, { width = 360, height = 150, scale = 'linear', fmt = 
     if (bar.tip) attachTip(group, bar.tip);
     root.appendChild(group);
     if (i % every === 0 || i === bars.length - 1) {
-      if (i === bars.length - 1 && i % every !== 0 && (i % every) < every / 2) return;
+      if (i !== bars.length - 1 && bars.length - 1 - i < Math.ceil(every * 0.7)) return;
       const isLast = i === bars.length - 1;
       const isFirst = i === 0;
       const anchor = isLast ? 'end' : (isFirst && colW < 28 ? 'start' : 'middle');
@@ -1608,12 +1609,6 @@ function emptyState() {
   return el('div.empty', el('div.empty-icon', '◌'), el('div', t('noConversation')));
 }
 
-function chip(text, { tone = '', tip = null, icon = null } = {}) {
-  const node = el(`span.chip${tone ? `.chip-${tone}` : ''}`, icon ? el('span.chip-icon', icon) : null, text);
-  if (tip) attachTip(node, tip);
-  return node;
-}
-
 function card(title, { right = null, cls = '', id = null, tip = null } = {}, ...body) {
   let heading = null;
   if (title) {
@@ -1790,6 +1785,15 @@ function tile(label, value, unit, sub, extra = null, tip = null) {
   return node;
 }
 
+function formatTtlLine(cache) {
+  if (!cache?.lastCallAtMs) return '';
+  const idle = Date.now() - cache.lastCallAtMs;
+  const left = (cache.ttlMs || 300000) - idle;
+  if (left <= 0) return fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
+  if (left <= 60_000) return fmt('ttlExpiring', { left: formatClock(left) });
+  return fmt('ttlWarm', { left: formatClock(left) });
+}
+
 function renderTiles(data) {
   const tps = data.tps || {};
   const totals = data.sessionTotals || {};
@@ -1808,61 +1812,47 @@ function renderTiles(data) {
   const cacheTile = tile(
     t('promptCache'), formatPercent(data.context?.cacheHitRate, 1), null,
     fmt('cacheSub', { session: formatPercent(cache.sessionHitRate ?? totals.cacheHitRate, 1) }),
-    el('div.ttl', { id: 'ttl-chip' }),
-    t('cacheTip'),
+    null,
+    () => [formatTtlLine(cache), t('cacheTip')].filter(Boolean).join('\n'),
   );
 
   const fresh = (totals.uncachedInputTokens || 0) + (totals.outputTokens || 0);
   const saved = Number(cost.cacheSavedUsd) || 0;
+  const thinkingLine = data.insights?.thinking?.totalTokens > 0
+    ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}`
+    : '';
   const usage = tile(
-    t('sessionUsage'), formatTokens(fresh), t('freshUnit'),
+    t('sessionUsage'), formatTokens(fresh), null,
     `≈ ${formatUsd(cost.estimatedCostUsd)}${saved >= 0.01 ? ` · ${fmt('savedShort', { usd: formatUsd(saved) })}` : ''}`,
-    el('div.tile-foot', fmt('callsCount', { n: totals.plannerSteps || 0 }),
-      data.insights?.thinking?.totalTokens > 0 ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}` : ''),
-    fmt('usageTip', {
-      out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
-      full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
-    }),
+    null,
+    [
+      `${t('freshUnit')} · ${fmt('callsCount', { n: totals.plannerSteps || 0 })}${thinkingLine}`,
+      fmt('usageTip', {
+        out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
+        full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
+      }),
+    ].join('\n'),
   );
 
   const sub = data.subagents || {};
+  const compExtra = [
+    sub.count > 0 ? fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) }) : '',
+    comp.lastAutoTriggerTokens ? fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) }) : '',
+  ].filter(Boolean).join('\n');
   const compTile = tile(
     t('compactions'), String(comp.count || 0), null,
     comp.count
       ? fmt('compSub', { auto: comp.autoCount || 0, manual: comp.manualCount || 0 })
       : t('noCompaction'),
-    sub.count > 0 ? el('div.tile-foot', fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) })) : (comp.lastAutoTriggerTokens ? el('div.tile-foot', fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) })) : null),
+    null,
+    compExtra || null,
   );
 
   return el('div.tiles', speed, cacheTile, usage, compTile);
 }
 
-/** Live prompt-cache TTL chip (updated every second without a full re-render). */
-function tickOverview(state) {
-  const node = document.getElementById('ttl-chip');
-  const cache = state.metrics?.cache;
-  if (!node) return;
-  if (!cache?.lastCallAtMs) {
-    node.textContent = '';
-    node.className = 'ttl';
-    return;
-  }
-  const idle = Date.now() - cache.lastCallAtMs;
-  const left = (cache.ttlMs || 300000) - idle;
-  let cls = 'ttl ttl-warm';
-  let text;
-  if (left <= 0) {
-    cls = 'ttl ttl-cold';
-    text = fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
-  } else if (left <= 60_000) {
-    cls = 'ttl ttl-expiring';
-    text = fmt('ttlExpiring', { left: formatClock(left) });
-  } else {
-    text = fmt('ttlWarm', { left: formatClock(left) });
-  }
-  node.className = cls;
-  node.textContent = text;
-}
+/** Live prompt-cache TTL hook (TTL now updates dynamically inside the Prompt Cache tooltip). */
+function tickOverview() {}
 
 // ------------------------------------------------------------------ composition
 
@@ -1907,8 +1897,8 @@ function renderComposition(data, ctx) {
 
   const residual = renderResidual(comp, data.contextSources);
   return card(t('composition'), {
-    right: el('div.head-actions', chip(t('estimated'), { tone: 'muted', tip: t('estimatedTip') }), toggle),
-    tip: comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote')),
+    right: toggle,
+    tip: `${t('estimatedTip')}\n${comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))}`,
   },
   el('div.comp-visual', visual),
   list,
@@ -2267,15 +2257,25 @@ const TOOL_SORTS = {
   max: (a, b) => (b.maxMs || 0) - (a.maxMs || 0),
 };
 
+function renderGrowthCard(data, ctx) {
+  const growth = renderGrowth(data, ctx);
+  if (!growth) return null;
+  return el('section.card',
+    el('header.card-head', el('h3.card-title', t('growthTitle')),
+      el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
+    growth);
+}
+
 function renderTools(data, ctx) {
   const view = ctx.state.view.calls;
   const tools = data.insights?.tools || [];
   const cols = t('toolCol');
   const title = el('h3.card-title.has-tip', t('callsTitle'));
   attachTip(title, t('toolsHint'));
-  const head = el('header.card-head', title, viewToggle(view, ctx));
+  const head = el('header.card-head', title, el('div.head-actions', el('span.badge.num', String(tools.length)), viewToggle(view, ctx)));
+  const growthCard = renderGrowthCard(data, ctx);
   if (!tools.length) {
-    mount(ctx.container, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
+    mount(ctx.container, growthCard, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
     return;
   }
   const sortKey = TOOL_SORTS[view.toolSort] ? view.toolSort : 'calls';
@@ -2310,6 +2310,7 @@ function renderTools(data, ctx) {
     return row;
   });
   mount(ctx.container,
+    growthCard,
     el('section.card.card-flush',
       head,
       el('div.summary-line',
@@ -2369,18 +2370,6 @@ function renderCalls(container, data, ctx) {
       disabled: f !== 'all' && counts[f] === 0 && view.filter !== f,
       onclick: () => ctx.actions.setView('calls', { filter: f, limit: 120 }),
     }, labels[f], el('span.count', String(counts[f]))))),
-  );
-
-  const eligible = steps.filter((s) => s.tpsEligible && s.tps !== null);
-  const med = median(eligible.map((s) => s.tps));
-  const totalCost = steps.reduce((a, s) => a + (s.estimatedCostUsd || 0), 0);
-  const errorCalls = steps.filter((s) => (s.toolErrors || 0) > 0).length;
-  const summary = el('div.summary-line',
-    el('span', fmt('callsCount', { n: steps.length })),
-    med !== null ? el('span', fmt('medianTps', { v: med.toFixed(0) })) : null,
-    el('span', `≈ ${formatUsd(totalCost)}`),
-    data.sessionTotals?.cacheBustCount ? el('span.summary-item.warn-text', mdIcon('bolt', 14), fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
-    errorCalls ? el('span.summary-item.crit-text', mdIcon('error', 14), String(errorCalls)) : null,
   );
 
   // Header
@@ -2475,16 +2464,11 @@ function renderCalls(container, data, ctx) {
 
   const callsHeading = el('h3.card-title.has-tip', t('callsTitle'));
   attachTip(callsHeading, t('callsHint'));
-  const growth = renderGrowth(data, ctx);
   mount(container,
-    growth ? el('section.card',
-      el('header.card-head', el('h3.card-title', t('growthTitle')),
-        el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
-      growth) : null,
+    renderGrowthCard(data, ctx),
     el('section.card.card-flush',
       el('header.card-head', callsHeading, el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
       toolbar,
-      summary,
       tableOrEmpty,
       more,
     ));
@@ -2852,7 +2836,7 @@ function renderUsage(container, history, ctx) {
     }, rangeLabels[d])));
 
   const range = history?.range;
-  if (!range || range.days !== currentRange || (range.offset || 0) !== (ctx.state.historyOffset || 0)) {
+  if (!range) {
     mount(container, rangeControl, el('div.skeleton-stack', el('div.skeleton.sk-row'), el('div.skeleton.sk-card'), el('div.skeleton.sk-card')));
     return;
   }
@@ -3207,6 +3191,7 @@ const actions = {
         applyStaticTexts();
       }
       applyAppearance();
+      rerender(true);
       if (patch.historyRange) {
         state.historyRange = prefs.historyRange;
         state.historyOffset = 0;
@@ -3381,7 +3366,7 @@ function viewKey(tab) {
   }
 }
 
-function rerender(force = false) {
+function rerender(force = false, { preserveScroll = true } = {}) {
   const tab = state.activeTab;
   const panel = $(`panel-${tab}`);
   if (!panel) return;
@@ -3391,41 +3376,66 @@ function rerender(force = false) {
   state.rendered[tab] = key;
   const ctx = { state, actions, width: state.width };
   hideTip();
+  // Preserve viewport & table scroll positions across atomic DOM swaps so clicking buttons never jumps up.
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const prevTable = panel.querySelector('.table-wrap');
+  const tableScroll = prevTable ? { top: prevTable.scrollTop, left: prevTable.scrollLeft } : null;
+  const prevHeight = preserveScroll ? panel.offsetHeight : 0;
+  if (prevHeight > 0) panel.style.minHeight = `${prevHeight}px`;
   // Keep focus / caret in inputs (e.g. the Calls search box) across re-renders.
   const active = document.activeElement;
   const focusId = active && active.id && panel.contains(active) ? active.id : null;
   const caret = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
-  switch (tab) {
-    case 'overview':
-      renderOverview(panel, state.metrics, ctx);
-      break;
-    case 'calls':
-      renderCalls(panel, state.metrics, ctx);
-      break;
-    case 'sessions':
-      renderSessions(panel, state.conversations, ctx);
-      break;
-    case 'usage':
-      renderUsage(panel, state.history, ctx);
-      break;
-    case 'settings':
-      renderSettings(panel, state.metrics, ctx);
-      break;
-    default:
-      break;
-  }
-  if (focusId) {
-    const node = document.getElementById(focusId);
-    if (node && node !== document.activeElement) {
-      node.focus({ preventScroll: true });
-      if (caret && typeof node.setSelectionRange === 'function') {
-        try { node.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs */ }
+  try {
+    switch (tab) {
+      case 'overview':
+        renderOverview(panel, state.metrics, ctx);
+        break;
+      case 'calls':
+        renderCalls(panel, state.metrics, ctx);
+        break;
+      case 'sessions':
+        renderSessions(panel, state.conversations, ctx);
+        break;
+      case 'usage':
+        renderUsage(panel, state.history, ctx);
+        break;
+      case 'settings':
+        renderSettings(panel, state.metrics, ctx);
+        break;
+      default:
+        break;
+    }
+    if (focusId) {
+      const node = document.getElementById(focusId);
+      if (node && node !== document.activeElement) {
+        node.focus({ preventScroll: true });
+        if (caret && typeof node.setSelectionRange === 'function') {
+          try { node.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs */ }
+        }
       }
+    }
+    if (tableScroll) {
+      const nextTable = panel.querySelector('.table-wrap');
+      if (nextTable) {
+        nextTable.scrollTop = tableScroll.top;
+        nextTable.scrollLeft = tableScroll.left;
+      }
+    }
+    if (preserveScroll && (window.scrollX !== scrollX || window.scrollY !== scrollY)) {
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    }
+  } finally {
+    if (prevHeight > 0) panel.style.minHeight = '';
+    if (preserveScroll && (window.scrollX !== scrollX || window.scrollY !== scrollY)) {
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
     }
   }
 }
 
 function switchTab(tabId) {
+  const changed = state.activeTab !== tabId;
   if (tabId !== 'settings') state.previousTab = tabId;
   state.activeTab = tabId;
   for (const btn of document.querySelectorAll('.tab')) {
@@ -3439,7 +3449,7 @@ function switchTab(tabId) {
   $('btn-settings').classList.toggle('active', tabId === 'settings');
   if (tabId === 'usage') refreshHistory();
   if (tabId === 'sessions') refreshConversations();
-  rerender(true);
+  rerender(true, { preserveScroll: !changed });
 }
 
 // ------------------------------------------------------------------ polling

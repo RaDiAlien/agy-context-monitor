@@ -105,6 +105,13 @@ npm start
 
 ## Changelog
 
+### 1.5.2
+- Layout & geometry polish:
+  - Compacted the 4 KPI tiles (Overview & Usage) into a single horizontal 4-column row, moving live prompt-cache TTL, call/thinking share, and subagent counts into their respective hover tooltips.
+  - Removed the redundant `Estimate` chip from `Context composition` (folded into the title tooltip), kept the `Context growth` chart visible when switching to the `Tools` ranking view, and removed the redundant Calls summary line.
+  - Unified all filter chips, window presets, and Usage chart controls to crisp `4px` corners and matched `28px` heights; prevented trailing X-axis date collisions on stacked bar charts.
+- Fix: eliminated upward scroll jumps when clicking buttons or switches across Settings, Overview, Calls, and Usage via atomic `DocumentFragment` + `replaceChildren` mounting, `overflow-anchor: none`, and synchronous scroll/table-scroll preservation across re-renders.
+
 ### 1.5.1
 - Declutter & minimal hierarchy:
   - Conversation selector options now show only title and relative time.

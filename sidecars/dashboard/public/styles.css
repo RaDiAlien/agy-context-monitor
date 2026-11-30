@@ -156,6 +156,7 @@ body {
   font-family: var(--font) !important;
   font-size: 1rem;
   line-height: 1.48;
+  overflow-anchor: none;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -319,7 +320,7 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 }
 .mini-btn-text:hover { border-color: transparent; background: var(--accent-soft); }
 
-.content { container-type: inline-size; container-name: content; }
+.content { container-type: inline-size; container-name: content; overflow-anchor: none; }
 .panel { display: none; }
 .panel.active { display: block; animation: fade 0.15s cubic-bezier(0.4, 0, 0.2, 1); }
 @keyframes fade { from { opacity: 0.45; } }
@@ -444,10 +445,10 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .legend-item strong { color: var(--fg); font-weight: 500; }
 .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
 
-/* ------------------------------------------------------------ MD2 divided scorecard sheet */
+/* ------------------------------------------------------------ MD2 divided scorecard sheet (single 4-col row) */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
@@ -456,37 +457,38 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
   box-shadow: var(--elev-1);
   margin-bottom: var(--gap);
 }
-@container content (max-width: 280px) {
-  .tiles { grid-template-columns: minmax(0, 1fr); }
-}
-@container content (min-width: 680px) {
-  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .overview-grid .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container content (min-width: 1060px) {
-  .overview-grid .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container content (max-width: 320px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .tile {
   background: var(--surface);
-  padding: 12px 14px;
+  padding: 11px 12px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   transition: background-color 0.15s;
 }
 .tile:hover { background: color-mix(in srgb, var(--fg) 2.5%, var(--surface)); }
 .tile-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--muted-fg);
   font-weight: 500;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.tile-value { display: flex; align-items: baseline; gap: 4px; min-width: 0; margin-top: 2px; }
-.tile-value .num { font-size: 1.48rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.2; color: var(--fg); }
-.unit { font-size: 0.78rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile-sub { font-size: 0.8rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile-foot { font-size: 0.78rem; color: var(--muted-fg); margin-top: auto; padding-top: 4px; }
+.tile-value { display: flex; align-items: baseline; gap: 3px; min-width: 0; margin-top: 2px; }
+.tile-value .num { font-size: 1.38rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.2; color: var(--fg); white-space: nowrap; }
+.unit { font-size: 0.74rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-sub { font-size: 0.76rem; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-foot { font-size: 0.76rem; color: var(--muted-fg); margin-top: auto; padding-top: 4px; }
+@container content (max-width: 520px) {
+  .tile { padding: 9px 8px; }
+  .tile-value .num { font-size: 1.15rem; }
+  .tile-sub { font-size: 0.72rem; }
+}
 
 .ttl { margin-top: 4px; font-size: 0.78rem; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; min-height: 1.1em; }
 .ttl::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -554,7 +556,7 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-chip {
   display: inline-flex; align-items: center; gap: 5px;
-  height: 28px; padding: 0 11px; border-radius: var(--radius-chip);
+  height: 28px; padding: 0 10px; border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg-2);
   font-size: 0.83rem; font-weight: 500;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
@@ -567,7 +569,7 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
 }
 .filter-chip .count { font-size: 0.76rem; color: var(--muted-fg); font-variant-numeric: tabular-nums; }
 .filter-chip.active .count { color: inherit; opacity: 0.85; }
-.filter-chip-sm { height: 26px; padding: 0 10px; font-size: 0.8rem; }
+.filter-chip-sm { height: 28px; padding: 0 10px; font-size: 0.79rem; }
 
 /* Authentic MD2 Outlined Toggle Button Group (MaterialButtonToggleGroup) */
 .seg-control {
@@ -769,10 +771,10 @@ html[data-layout="full"] .conv-bar { max-width: 720px; }
   box-shadow: 0 0 0 6px var(--accent-soft), 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
-/* MD2 Choice Chips for window presets */
+/* MD2 Choice Chips for window presets (unified 4px radius) */
 .preset-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .preset-pill {
-  height: 28px; padding: 0 12px; border-radius: var(--radius-chip);
+  height: 28px; padding: 0 11px; border-radius: var(--radius-sm);
   border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg-2);
   font-size: 0.83rem; font-weight: 500;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;

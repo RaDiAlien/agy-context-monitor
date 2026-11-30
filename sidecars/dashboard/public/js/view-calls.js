@@ -133,15 +133,25 @@ const TOOL_SORTS = {
   max: (a, b) => (b.maxMs || 0) - (a.maxMs || 0),
 };
 
+function renderGrowthCard(data, ctx) {
+  const growth = renderGrowth(data, ctx);
+  if (!growth) return null;
+  return el('section.card',
+    el('header.card-head', el('h3.card-title', t('growthTitle')),
+      el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
+    growth);
+}
+
 function renderTools(data, ctx) {
   const view = ctx.state.view.calls;
   const tools = data.insights?.tools || [];
   const cols = t('toolCol');
   const title = el('h3.card-title.has-tip', t('callsTitle'));
   attachTip(title, t('toolsHint'));
-  const head = el('header.card-head', title, viewToggle(view, ctx));
+  const head = el('header.card-head', title, el('div.head-actions', el('span.badge.num', String(tools.length)), viewToggle(view, ctx)));
+  const growthCard = renderGrowthCard(data, ctx);
   if (!tools.length) {
-    mount(ctx.container, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
+    mount(ctx.container, growthCard, el('section.card.card-flush', head, el('div.empty.empty-sm', t('noTools'))));
     return;
   }
   const sortKey = TOOL_SORTS[view.toolSort] ? view.toolSort : 'calls';
@@ -176,6 +186,7 @@ function renderTools(data, ctx) {
     return row;
   });
   mount(ctx.container,
+    growthCard,
     el('section.card.card-flush',
       head,
       el('div.summary-line',
@@ -235,18 +246,6 @@ export function renderCalls(container, data, ctx) {
       disabled: f !== 'all' && counts[f] === 0 && view.filter !== f,
       onclick: () => ctx.actions.setView('calls', { filter: f, limit: 120 }),
     }, labels[f], el('span.count', String(counts[f]))))),
-  );
-
-  const eligible = steps.filter((s) => s.tpsEligible && s.tps !== null);
-  const med = median(eligible.map((s) => s.tps));
-  const totalCost = steps.reduce((a, s) => a + (s.estimatedCostUsd || 0), 0);
-  const errorCalls = steps.filter((s) => (s.toolErrors || 0) > 0).length;
-  const summary = el('div.summary-line',
-    el('span', fmt('callsCount', { n: steps.length })),
-    med !== null ? el('span', fmt('medianTps', { v: med.toFixed(0) })) : null,
-    el('span', `≈ ${formatUsd(totalCost)}`),
-    data.sessionTotals?.cacheBustCount ? el('span.summary-item.warn-text', mdIcon('bolt', 14), fmt('bustCount', { n: data.sessionTotals.cacheBustCount })) : null,
-    errorCalls ? el('span.summary-item.crit-text', mdIcon('error', 14), String(errorCalls)) : null,
   );
 
   // Header
@@ -341,16 +340,11 @@ export function renderCalls(container, data, ctx) {
 
   const callsHeading = el('h3.card-title.has-tip', t('callsTitle'));
   attachTip(callsHeading, t('callsHint'));
-  const growth = renderGrowth(data, ctx);
   mount(container,
-    growth ? el('section.card',
-      el('header.card-head', el('h3.card-title', t('growthTitle')),
-        el('span.muted.small.num', `${formatTokens(data.context?.usedTokens || 0)} / ${formatTokens(data.context?.totalTokens || 0)}`)),
-      growth) : null,
+    renderGrowthCard(data, ctx),
     el('section.card.card-flush',
       el('header.card-head', callsHeading, el('div.head-actions', el('span.badge.num', String(steps.length)), viewToggle(view, ctx))),
       toolbar,
-      summary,
       tableOrEmpty,
       more,
     ));

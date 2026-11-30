@@ -187,6 +187,7 @@ const actions = {
         applyStaticTexts();
       }
       applyAppearance();
+      rerender(true);
       if (patch.historyRange) {
         state.historyRange = prefs.historyRange;
         state.historyOffset = 0;
@@ -361,7 +362,7 @@ function viewKey(tab) {
   }
 }
 
-function rerender(force = false) {
+function rerender(force = false, { preserveScroll = true } = {}) {
   const tab = state.activeTab;
   const panel = $(`panel-${tab}`);
   if (!panel) return;
@@ -371,41 +372,66 @@ function rerender(force = false) {
   state.rendered[tab] = key;
   const ctx = { state, actions, width: state.width };
   hideTip();
+  // Preserve viewport & table scroll positions across atomic DOM swaps so clicking buttons never jumps up.
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const prevTable = panel.querySelector('.table-wrap');
+  const tableScroll = prevTable ? { top: prevTable.scrollTop, left: prevTable.scrollLeft } : null;
+  const prevHeight = preserveScroll ? panel.offsetHeight : 0;
+  if (prevHeight > 0) panel.style.minHeight = `${prevHeight}px`;
   // Keep focus / caret in inputs (e.g. the Calls search box) across re-renders.
   const active = document.activeElement;
   const focusId = active && active.id && panel.contains(active) ? active.id : null;
   const caret = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
-  switch (tab) {
-    case 'overview':
-      renderOverview(panel, state.metrics, ctx);
-      break;
-    case 'calls':
-      renderCalls(panel, state.metrics, ctx);
-      break;
-    case 'sessions':
-      renderSessions(panel, state.conversations, ctx);
-      break;
-    case 'usage':
-      renderUsage(panel, state.history, ctx);
-      break;
-    case 'settings':
-      renderSettings(panel, state.metrics, ctx);
-      break;
-    default:
-      break;
-  }
-  if (focusId) {
-    const node = document.getElementById(focusId);
-    if (node && node !== document.activeElement) {
-      node.focus({ preventScroll: true });
-      if (caret && typeof node.setSelectionRange === 'function') {
-        try { node.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs */ }
+  try {
+    switch (tab) {
+      case 'overview':
+        renderOverview(panel, state.metrics, ctx);
+        break;
+      case 'calls':
+        renderCalls(panel, state.metrics, ctx);
+        break;
+      case 'sessions':
+        renderSessions(panel, state.conversations, ctx);
+        break;
+      case 'usage':
+        renderUsage(panel, state.history, ctx);
+        break;
+      case 'settings':
+        renderSettings(panel, state.metrics, ctx);
+        break;
+      default:
+        break;
+    }
+    if (focusId) {
+      const node = document.getElementById(focusId);
+      if (node && node !== document.activeElement) {
+        node.focus({ preventScroll: true });
+        if (caret && typeof node.setSelectionRange === 'function') {
+          try { node.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs */ }
+        }
       }
+    }
+    if (tableScroll) {
+      const nextTable = panel.querySelector('.table-wrap');
+      if (nextTable) {
+        nextTable.scrollTop = tableScroll.top;
+        nextTable.scrollLeft = tableScroll.left;
+      }
+    }
+    if (preserveScroll && (window.scrollX !== scrollX || window.scrollY !== scrollY)) {
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    }
+  } finally {
+    if (prevHeight > 0) panel.style.minHeight = '';
+    if (preserveScroll && (window.scrollX !== scrollX || window.scrollY !== scrollY)) {
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
     }
   }
 }
 
 function switchTab(tabId) {
+  const changed = state.activeTab !== tabId;
   if (tabId !== 'settings') state.previousTab = tabId;
   state.activeTab = tabId;
   for (const btn of document.querySelectorAll('.tab')) {
@@ -419,7 +445,7 @@ function switchTab(tabId) {
   $('btn-settings').classList.toggle('active', tabId === 'settings');
   if (tabId === 'usage') refreshHistory();
   if (tabId === 'sessions') refreshConversations();
-  rerender(true);
+  rerender(true, { preserveScroll: !changed });
 }
 
 // ------------------------------------------------------------------ polling

@@ -18,12 +18,6 @@ function emptyState() {
   return el('div.empty', el('div.empty-icon', '◌'), el('div', t('noConversation')));
 }
 
-function chip(text, { tone = '', tip = null, icon = null } = {}) {
-  const node = el(`span.chip${tone ? `.chip-${tone}` : ''}`, icon ? el('span.chip-icon', icon) : null, text);
-  if (tip) attachTip(node, tip);
-  return node;
-}
-
 function card(title, { right = null, cls = '', id = null, tip = null } = {}, ...body) {
   let heading = null;
   if (title) {
@@ -200,6 +194,15 @@ function tile(label, value, unit, sub, extra = null, tip = null) {
   return node;
 }
 
+function formatTtlLine(cache) {
+  if (!cache?.lastCallAtMs) return '';
+  const idle = Date.now() - cache.lastCallAtMs;
+  const left = (cache.ttlMs || 300000) - idle;
+  if (left <= 0) return fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
+  if (left <= 60_000) return fmt('ttlExpiring', { left: formatClock(left) });
+  return fmt('ttlWarm', { left: formatClock(left) });
+}
+
 function renderTiles(data) {
   const tps = data.tps || {};
   const totals = data.sessionTotals || {};
@@ -218,61 +221,47 @@ function renderTiles(data) {
   const cacheTile = tile(
     t('promptCache'), formatPercent(data.context?.cacheHitRate, 1), null,
     fmt('cacheSub', { session: formatPercent(cache.sessionHitRate ?? totals.cacheHitRate, 1) }),
-    el('div.ttl', { id: 'ttl-chip' }),
-    t('cacheTip'),
+    null,
+    () => [formatTtlLine(cache), t('cacheTip')].filter(Boolean).join('\n'),
   );
 
   const fresh = (totals.uncachedInputTokens || 0) + (totals.outputTokens || 0);
   const saved = Number(cost.cacheSavedUsd) || 0;
+  const thinkingLine = data.insights?.thinking?.totalTokens > 0
+    ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}`
+    : '';
   const usage = tile(
-    t('sessionUsage'), formatTokens(fresh), t('freshUnit'),
+    t('sessionUsage'), formatTokens(fresh), null,
     `≈ ${formatUsd(cost.estimatedCostUsd)}${saved >= 0.01 ? ` · ${fmt('savedShort', { usd: formatUsd(saved) })}` : ''}`,
-    el('div.tile-foot', fmt('callsCount', { n: totals.plannerSteps || 0 }),
-      data.insights?.thinking?.totalTokens > 0 ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}` : ''),
-    fmt('usageTip', {
-      out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
-      full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
-    }),
+    null,
+    [
+      `${t('freshUnit')} · ${fmt('callsCount', { n: totals.plannerSteps || 0 })}${thinkingLine}`,
+      fmt('usageTip', {
+        out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
+        full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
+      }),
+    ].join('\n'),
   );
 
   const sub = data.subagents || {};
+  const compExtra = [
+    sub.count > 0 ? fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) }) : '',
+    comp.lastAutoTriggerTokens ? fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) }) : '',
+  ].filter(Boolean).join('\n');
   const compTile = tile(
     t('compactions'), String(comp.count || 0), null,
     comp.count
       ? fmt('compSub', { auto: comp.autoCount || 0, manual: comp.manualCount || 0 })
       : t('noCompaction'),
-    sub.count > 0 ? el('div.tile-foot', fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) })) : (comp.lastAutoTriggerTokens ? el('div.tile-foot', fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) })) : null),
+    null,
+    compExtra || null,
   );
 
   return el('div.tiles', speed, cacheTile, usage, compTile);
 }
 
-/** Live prompt-cache TTL chip (updated every second without a full re-render). */
-export function tickOverview(state) {
-  const node = document.getElementById('ttl-chip');
-  const cache = state.metrics?.cache;
-  if (!node) return;
-  if (!cache?.lastCallAtMs) {
-    node.textContent = '';
-    node.className = 'ttl';
-    return;
-  }
-  const idle = Date.now() - cache.lastCallAtMs;
-  const left = (cache.ttlMs || 300000) - idle;
-  let cls = 'ttl ttl-warm';
-  let text;
-  if (left <= 0) {
-    cls = 'ttl ttl-cold';
-    text = fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
-  } else if (left <= 60_000) {
-    cls = 'ttl ttl-expiring';
-    text = fmt('ttlExpiring', { left: formatClock(left) });
-  } else {
-    text = fmt('ttlWarm', { left: formatClock(left) });
-  }
-  node.className = cls;
-  node.textContent = text;
-}
+/** Live prompt-cache TTL hook (TTL now updates dynamically inside the Prompt Cache tooltip). */
+export function tickOverview() {}
 
 // ------------------------------------------------------------------ composition
 
@@ -317,8 +306,8 @@ function renderComposition(data, ctx) {
 
   const residual = renderResidual(comp, data.contextSources);
   return card(t('composition'), {
-    right: el('div.head-actions', chip(t('estimated'), { tone: 'muted', tip: t('estimatedTip') }), toggle),
-    tip: comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote')),
+    right: toggle,
+    tip: `${t('estimatedTip')}\n${comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))}`,
   },
   el('div.comp-visual', visual),
   list,

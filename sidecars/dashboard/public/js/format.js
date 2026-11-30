@@ -181,10 +181,11 @@ export function $(id) {
   return document.getElementById(id);
 }
 
-/** Replace a container's children in one go (keeps scroll position of the container). */
+/** Atomically replace a container's children in one DOM operation (no intermediate height collapse). */
 export function mount(container, ...children) {
-  clear(container);
-  appendChildren(container, children);
+  const frag = document.createDocumentFragment();
+  appendChildren(frag, children);
+  container.replaceChildren(frag);
   return container;
 }
 
