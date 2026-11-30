@@ -105,6 +105,11 @@ npm start
 
 ## Changelog
 
+### 1.4.1
+- UI: replace the sun-like topbar settings icon with a proper mechanical gear icon.
+- UI: fold the standalone "Seamless handoff" card into a compact `Generate handoff brief` (`生成交接摘要`) button right inside the Overview context hero card (highlights subtly when context pressure rises).
+- Typography: read host `--font-sans` / `--font-mono` variables injected via `theme-change` and add offline local-first font presets in Settings (`Auto` / `Geometric` Google Sans · Inter · Avenir Next / `Humanist` Anthropic Sans · Source Han · Sarasa / `System`), plus refined font weights and optical legibility.
+
 ### 1.4.0
 - Context insight: "This turn" strip with visible-thinking share; composition residual split into rules / skill index / MCP / system prompt using only documented customization locations (names and token estimates only, no file contents returned); "Context hogs" card with click-to-locate.
 - Seamless handoff: on-demand `/api/handoff` Markdown brief (verbatim user requests, constraint sentences, touched files, recent commands, last compaction summary, continuation prompt). Generated in memory and never written to disk.

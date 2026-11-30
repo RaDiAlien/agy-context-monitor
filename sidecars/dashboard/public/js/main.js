@@ -89,6 +89,43 @@ function syncHostPolarity() {
   document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
 }
 
+const GENERIC_FONTS = new Set([
+  'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy',
+  'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+  '-apple-system', 'blinkmacsystemfont',
+]);
+
+function extractNamedFonts(raw) {
+  if (!raw) return '';
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part || /[;{}]/.test(part)) return false;
+      const bare = part.replace(/^["']|["']$/g, '').trim().toLowerCase();
+      return Boolean(bare) && !GENERIC_FONTS.has(bare);
+    })
+    .join(', ');
+}
+
+function setOptionalVar(root, name, value) {
+  const current = root.style.getPropertyValue(name).trim();
+  if (value) {
+    if (current !== value) root.style.setProperty(name, value);
+  } else if (current) {
+    root.style.removeProperty(name);
+  }
+}
+
+function syncHostFonts() {
+  const root = document.documentElement;
+  const style = getComputedStyle(root);
+  const hostSans = extractNamedFonts(style.getPropertyValue('--font-sans') || style.getPropertyValue('--font-family'));
+  const hostMono = extractNamedFonts(style.getPropertyValue('--font-mono'));
+  setOptionalVar(root, '--host-font-sans', hostSans);
+  setOptionalVar(root, '--host-font-mono', hostMono);
+}
+
 function applyAppearance() {
   const root = document.documentElement;
   const prefs = state.prefs || {};
@@ -100,17 +137,19 @@ function applyAppearance() {
   } else {
     root.dataset.theme = theme;
   }
+  syncHostFonts();
   root.dataset.font = prefs.fontScale ?? 'md';
+  root.dataset.fontFamily = prefs.fontFamily ?? 'auto';
   configureNumbers(prefs);
   root.dataset.layout = isFull ? 'full' : 'pane';
 }
 
-new MutationObserver(() => syncHostPolarity()).observe(document.documentElement, {
+new MutationObserver(() => { syncHostPolarity(); syncHostFonts(); }).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ['style'],
 });
 window.addEventListener('message', (event) => {
-  if (event?.data?.type === 'theme-change') requestAnimationFrame(() => { syncHostPolarity(); rerender(true); });
+  if (event?.data?.type === 'theme-change') requestAnimationFrame(() => { syncHostPolarity(); syncHostFonts(); rerender(true); });
 });
 
 // ------------------------------------------------------------------ actions (shared with views)

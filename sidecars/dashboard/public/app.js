@@ -585,6 +585,9 @@ Object.assign(zh, {
   ledgerNote: '含 {n} 个已删除会话的留存统计（只保留 Token 数，不含内容）。',
   archivedSession: '已删除会话',
   // settings
+  setFontFamily: '字体',
+  setFontFamilyHint: '仅调用宿主与本机字体（不联网）：“几何”偏 Google Sans / Inter / Avenir Next，“思源”偏 Anthropic / 思源 / 更纱黑体',
+  fontFamilies: { auto: '自动', google: '几何', anthropic: '思源', system: '系统' },
   setNumbers: '货币与数字',
   setCurrency: '显示货币',
   setCurrencyHint: '金额按公开 API 美元单价折算后换算显示',
@@ -627,7 +630,7 @@ Object.assign(en, {
   handoffTitle: 'Seamless handoff',
   handoffDesc: 'Collect verbatim requests, constraints, touched files and recent progress into a brief you can paste into a new conversation.',
   handoffUrgent: 'Context is at {pct}%. Generate a handoff brief now and continue in a new conversation.',
-  handoffBtn: 'Generate handoff brief',
+  handoffBtn: 'Handoff brief',
   handoffModal: 'Handoff brief',
   handoffCopy: 'Copy',
   handoffDownload: 'Download .md',
@@ -661,6 +664,9 @@ Object.assign(en, {
   otherModels: 'Other',
   ledgerNote: 'Includes {n} deleted conversations kept in the ledger (token counts only, no content).',
   archivedSession: 'Deleted conversation',
+  setFontFamily: 'Font',
+  setFontFamilyHint: 'Uses host and local fonts only (offline): Geometric prefers Google Sans / Inter / Avenir Next; Humanist prefers Anthropic Sans / Source Han / Sarasa',
+  fontFamilies: { auto: 'Auto', google: 'Geometric', anthropic: 'Humanist', system: 'System' },
   setNumbers: 'Currency & numbers',
   setCurrency: 'Display currency',
   setCurrencyHint: 'Amounts are estimated from public USD API prices and converted for display',
@@ -1608,7 +1614,32 @@ function forecastText(data) {
   return node;
 }
 
-function renderHero(data, width) {
+function renderHandoffButton(data, ctx) {
+  if (!data.conversationId || data.conversationKind === 'agent') return null;
+  const pct = data.context?.usedPercent || 0;
+  const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
+  const icon = svg('svg', {
+    viewBox: '0 0 16 16',
+    width: 12,
+    height: 12,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.5,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  },
+  svg('path', { d: 'M9.5 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V9' }),
+  svg('path', { d: 'M8.5 7.5 14 2m0 0h-3.5M14 2v3.5' }));
+  const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
+    type: 'button',
+    onclick: () => ctx.actions.openHandoff(),
+  }, icon, t('handoffBtn'));
+  attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
+  return btn;
+}
+
+function renderHero(data, width, viewCtx) {
   const model = data.model || {};
   const ctx = data.context || {};
   const cap = Math.max(1, ctx.totalTokens || 1);
@@ -1664,8 +1695,11 @@ function renderHero(data, width) {
     main,
     el('div.hero-bar',
       segBar(parts, cap, { height: 8, marker: 80 }),
-      el('div.legend',
-        ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
+      el('div.hero-bar-foot',
+        el('div.legend',
+          ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
+        ),
+        renderHandoffButton(data, viewCtx),
       ),
     ),
     forecastText(data),
@@ -1960,21 +1994,6 @@ function renderHogs(data, ctx) {
     el('p.hint', t('hogsHint')));
 }
 
-// ------------------------------------------------------------------ handoff
-
-function renderHandoff(data, ctx) {
-  if (!data.conversationId || data.conversationKind === 'agent') return null;
-  const pct = data.context?.usedPercent || 0;
-  const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  return el(`section.card.handoff-card${urgent ? '.handoff-urgent' : ''}`,
-    el('div.handoff-main',
-      el('div.handoff-text',
-        el('h3.card-title', `🧳 ${t('handoffTitle')}`),
-        el('p.handoff-desc', urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'))),
-      el(`button.btn${urgent ? '.btn-primary' : ''}`, { type: 'button', onclick: () => ctx.actions.openHandoff() }, t('handoffBtn'))),
-  );
-}
-
 // ------------------------------------------------------------------ subagents
 
 function renderSubagents(data, ctx) {
@@ -2046,8 +2065,8 @@ function renderOverview(container, data, ctx) {
   const mainColW = width >= 860 ? Math.floor((width - 12) * (1.35 / 2.35)) : width;
   mount(container,
     el('div.overview-grid',
-      el('div.col-main', renderHero(data, width), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
-      el('div.col-side', renderHandoff(data, ctx), renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
+      el('div.col-main', renderHero(data, width, ctx), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
+      el('div.col-side', renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
     ));
   tickOverview(ctx.state);
 }
@@ -2842,6 +2861,7 @@ function renderSettings(container, data, ctx) {
     el('header.card-head', el('h3.card-title', t('setDisplay'))),
     settingRow(t('setLanguage'), segmented([['zh-CN', '中文'], ['en', 'English']], prefs.locale, (v) => set({ locale: v }))),
     settingRow(t('setTheme'), segmented([['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], prefs.theme || 'auto', (v) => set({ theme: v })), t('setThemeHint')),
+    settingRow(t('setFontFamily'), segmented(Object.entries(t('fontFamilies')), prefs.fontFamily || 'auto', (v) => set({ fontFamily: v })), t('setFontFamilyHint')),
     settingRow(t('setFont'), segmented([['sm', t('fontSm')], ['md', t('fontMd')], ['lg', t('fontLg')]], prefs.fontScale || 'md', (v) => set({ fontScale: v }))),
     settingRow(t('setChartScale'), segmented([['linear', t('scaleLinear')], ['log', t('scaleLog')]], prefs.chartScale || 'linear', (v) => set({ chartScale: v })), t('setChartScaleHint')),
   );
@@ -3010,6 +3030,43 @@ function syncHostPolarity() {
   document.documentElement.dataset.theme = lum < 0.5 ? 'dark' : 'light';
 }
 
+const GENERIC_FONTS = new Set([
+  'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy',
+  'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+  '-apple-system', 'blinkmacsystemfont',
+]);
+
+function extractNamedFonts(raw) {
+  if (!raw) return '';
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part || /[;{}]/.test(part)) return false;
+      const bare = part.replace(/^["']|["']$/g, '').trim().toLowerCase();
+      return Boolean(bare) && !GENERIC_FONTS.has(bare);
+    })
+    .join(', ');
+}
+
+function setOptionalVar(root, name, value) {
+  const current = root.style.getPropertyValue(name).trim();
+  if (value) {
+    if (current !== value) root.style.setProperty(name, value);
+  } else if (current) {
+    root.style.removeProperty(name);
+  }
+}
+
+function syncHostFonts() {
+  const root = document.documentElement;
+  const style = getComputedStyle(root);
+  const hostSans = extractNamedFonts(style.getPropertyValue('--font-sans') || style.getPropertyValue('--font-family'));
+  const hostMono = extractNamedFonts(style.getPropertyValue('--font-mono'));
+  setOptionalVar(root, '--host-font-sans', hostSans);
+  setOptionalVar(root, '--host-font-mono', hostMono);
+}
+
 function applyAppearance() {
   const root = document.documentElement;
   const prefs = state.prefs || {};
@@ -3021,17 +3078,19 @@ function applyAppearance() {
   } else {
     root.dataset.theme = theme;
   }
+  syncHostFonts();
   root.dataset.font = prefs.fontScale ?? 'md';
+  root.dataset.fontFamily = prefs.fontFamily ?? 'auto';
   configureNumbers(prefs);
   root.dataset.layout = isFull ? 'full' : 'pane';
 }
 
-new MutationObserver(() => syncHostPolarity()).observe(document.documentElement, {
+new MutationObserver(() => { syncHostPolarity(); syncHostFonts(); }).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ['style'],
 });
 window.addEventListener('message', (event) => {
-  if (event?.data?.type === 'theme-change') requestAnimationFrame(() => { syncHostPolarity(); rerender(true); });
+  if (event?.data?.type === 'theme-change') requestAnimationFrame(() => { syncHostPolarity(); syncHostFonts(); rerender(true); });
 });
 
 // ------------------------------------------------------------------ actions (shared with views)

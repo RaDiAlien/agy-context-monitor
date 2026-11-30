@@ -32,6 +32,7 @@ export function renderSettings(container, data, ctx) {
     el('header.card-head', el('h3.card-title', t('setDisplay'))),
     settingRow(t('setLanguage'), segmented([['zh-CN', '中文'], ['en', 'English']], prefs.locale, (v) => set({ locale: v }))),
     settingRow(t('setTheme'), segmented([['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], prefs.theme || 'auto', (v) => set({ theme: v })), t('setThemeHint')),
+    settingRow(t('setFontFamily'), segmented(Object.entries(t('fontFamilies')), prefs.fontFamily || 'auto', (v) => set({ fontFamily: v })), t('setFontFamilyHint')),
     settingRow(t('setFont'), segmented([['sm', t('fontSm')], ['md', t('fontMd')], ['lg', t('fontLg')]], prefs.fontScale || 'md', (v) => set({ fontScale: v }))),
     settingRow(t('setChartScale'), segmented([['linear', t('scaleLinear')], ['log', t('scaleLog')]], prefs.chartScale || 'linear', (v) => set({ chartScale: v })), t('setChartScaleHint')),
   );

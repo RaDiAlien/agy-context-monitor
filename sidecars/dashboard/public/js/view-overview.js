@@ -77,7 +77,32 @@ function forecastText(data) {
   return node;
 }
 
-function renderHero(data, width) {
+function renderHandoffButton(data, ctx) {
+  if (!data.conversationId || data.conversationKind === 'agent') return null;
+  const pct = data.context?.usedPercent || 0;
+  const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
+  const icon = svg('svg', {
+    viewBox: '0 0 16 16',
+    width: 12,
+    height: 12,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.5,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  },
+  svg('path', { d: 'M9.5 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h8a1.5 1.5 0 0 0 1.5-1.5V9' }),
+  svg('path', { d: 'M8.5 7.5 14 2m0 0h-3.5M14 2v3.5' }));
+  const btn = el(`button.handoff-btn${urgent ? '.urgent' : ''}`, {
+    type: 'button',
+    onclick: () => ctx.actions.openHandoff(),
+  }, icon, t('handoffBtn'));
+  attachTip(btn, urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'));
+  return btn;
+}
+
+function renderHero(data, width, viewCtx) {
   const model = data.model || {};
   const ctx = data.context || {};
   const cap = Math.max(1, ctx.totalTokens || 1);
@@ -133,8 +158,11 @@ function renderHero(data, width) {
     main,
     el('div.hero-bar',
       segBar(parts, cap, { height: 8, marker: 80 }),
-      el('div.legend',
-        ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
+      el('div.hero-bar-foot',
+        el('div.legend',
+          ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
+        ),
+        renderHandoffButton(data, viewCtx),
       ),
     ),
     forecastText(data),
@@ -429,21 +457,6 @@ function renderHogs(data, ctx) {
     el('p.hint', t('hogsHint')));
 }
 
-// ------------------------------------------------------------------ handoff
-
-function renderHandoff(data, ctx) {
-  if (!data.conversationId || data.conversationKind === 'agent') return null;
-  const pct = data.context?.usedPercent || 0;
-  const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
-  return el(`section.card.handoff-card${urgent ? '.handoff-urgent' : ''}`,
-    el('div.handoff-main',
-      el('div.handoff-text',
-        el('h3.card-title', `🧳 ${t('handoffTitle')}`),
-        el('p.handoff-desc', urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'))),
-      el(`button.btn${urgent ? '.btn-primary' : ''}`, { type: 'button', onclick: () => ctx.actions.openHandoff() }, t('handoffBtn'))),
-  );
-}
-
 // ------------------------------------------------------------------ subagents
 
 function renderSubagents(data, ctx) {
@@ -515,8 +528,8 @@ export function renderOverview(container, data, ctx) {
   const mainColW = width >= 860 ? Math.floor((width - 12) * (1.35 / 2.35)) : width;
   mount(container,
     el('div.overview-grid',
-      el('div.col-main', renderHero(data, width), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
-      el('div.col-side', renderHandoff(data, ctx), renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
+      el('div.col-main', renderHero(data, width, ctx), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
+      el('div.col-side', renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
     ));
   tickOverview(ctx.state);
 }

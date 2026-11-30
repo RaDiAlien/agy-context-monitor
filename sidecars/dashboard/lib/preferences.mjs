@@ -6,6 +6,7 @@ import { writePrivateJson } from './storage.mjs';
 const VALID_LOCALES = new Set(['zh-CN', 'en']);
 const VALID_THEMES = new Set(['auto', 'light', 'dark']);
 const VALID_FONT_SCALES = new Set(['sm', 'md', 'lg']);
+const VALID_FONT_FAMILIES = new Set(['auto', 'google', 'anthropic', 'system']);
 const VALID_CHART_SCALES = new Set(['linear', 'log']);
 const VALID_HISTORY_RANGES = new Set([1, 7, 14, 30, 90]);
 export const VALID_CURRENCIES = Object.freeze(['USD', 'CNY', 'EUR', 'JPY', 'GBP', 'HKD']);
@@ -18,6 +19,7 @@ const MAX_OVERRIDES = 32;
 const DISPLAY_KEYS = [
   ['theme', (v) => VALID_THEMES.has(v)],
   ['fontScale', (v) => VALID_FONT_SCALES.has(v)],
+  ['fontFamily', (v) => VALID_FONT_FAMILIES.has(v)],
   ['chartScale', (v) => VALID_CHART_SCALES.has(v)],
   ['historyRange', (v) => VALID_HISTORY_RANGES.has(v)],
   ['currency', (v) => VALID_CURRENCY_SET.has(v)],
@@ -33,6 +35,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   showConversationTitles: false,
   theme: 'auto',
   fontScale: 'md',
+  fontFamily: 'auto',
   chartScale: 'linear',
   historyRange: 30,
   currency: 'USD',
@@ -62,7 +65,7 @@ function sanitizeOverrides(input) {
  *   `historyRange` (1|7|14|30|90 days): dashboard display settings
  * - v6: `currency` (USD|CNY|EUR|JPY|GBP|HKD), `usdRate` (custom units per USD or null for the
  *   built-in rate), `numberStyle` (`auto`|`western` K/M|`cjk` 万/亿), `keepLedger` (keep token
- *   totals of deleted conversations in the private usage cache)
+ *   totals of deleted conversations in the private usage cache), `fontFamily` (`auto`|`google`|`anthropic`|`system`)
  */
 export function sanitizePreferences(input) {
   const obj = input && typeof input === 'object' ? input : {};

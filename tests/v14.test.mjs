@@ -187,16 +187,18 @@ test('usage ledger keeps deleted conversations and period offset shifts the wind
   }
 });
 
-test('preferences v6 validate currency, rate and number style; service guards handoff and offset', () => {
-  const p = sanitizePreferences({ currency: 'CNY', usdRate: 7.1, numberStyle: 'cjk', keepLedger: false });
+test('preferences v6 validate currency, rate, fontFamily and number style; service guards handoff and offset', () => {
+  const p = sanitizePreferences({ currency: 'CNY', usdRate: 7.1, numberStyle: 'cjk', fontFamily: 'anthropic', keepLedger: false });
   assert.equal(p.currency, 'CNY');
   assert.equal(p.usdRate, 7.1);
   assert.equal(p.numberStyle, 'cjk');
+  assert.equal(p.fontFamily, 'anthropic');
   assert.equal(p.keepLedger, false);
-  const bad = sanitizePreferences({ currency: 'BTC', usdRate: -1, numberStyle: 'roman', keepLedger: 'yes' });
+  const bad = sanitizePreferences({ currency: 'BTC', usdRate: -1, numberStyle: 'roman', fontFamily: 'comic-sans', keepLedger: 'yes' });
   assert.equal(bad.currency, 'USD');
   assert.equal(bad.usdRate, null);
   assert.equal(bad.numberStyle, 'auto');
+  assert.equal(bad.fontFamily, 'auto');
   assert.equal(bad.keepLedger, true);
 
   const appData = mkdtempSync(join(tmpdir(), 'agy-v14svc-'));

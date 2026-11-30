@@ -119,6 +119,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       numberStyle: 'auto',
       theme: 'dark',
       fontScale: 'md',
+      fontFamily: 'auto',
       chartScale: 'linear',
       historyRange: 7,
       capacityOverrides: { 'gemini-4-carbon': '200k' },
@@ -156,6 +157,7 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       capacityOverrides: {},
       theme: 'dark',
       fontScale: 'md',
+      fontFamily: 'auto',
       chartScale: 'linear',
       historyRange: 7,
     });
