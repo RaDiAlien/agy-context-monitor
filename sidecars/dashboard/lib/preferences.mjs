@@ -8,6 +8,10 @@ const VALID_THEMES = new Set(['auto', 'light', 'dark']);
 const VALID_FONT_SCALES = new Set(['sm', 'md', 'lg']);
 const VALID_CHART_SCALES = new Set(['linear', 'log']);
 const VALID_HISTORY_RANGES = new Set([1, 7, 14, 30, 90]);
+export const VALID_CURRENCIES = Object.freeze(['USD', 'CNY', 'EUR', 'JPY', 'GBP', 'HKD']);
+const VALID_CURRENCY_SET = new Set(VALID_CURRENCIES);
+const VALID_NUMBER_STYLES = new Set(['auto', 'western', 'cjk']);
+const isValidRate = (v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1_000_000);
 const MAX_OVERRIDES = 32;
 
 // UI-only display settings: [key, validator]. Unknown or invalid values fall back to defaults.
@@ -16,6 +20,9 @@ const DISPLAY_KEYS = [
   ['fontScale', (v) => VALID_FONT_SCALES.has(v)],
   ['chartScale', (v) => VALID_CHART_SCALES.has(v)],
   ['historyRange', (v) => VALID_HISTORY_RANGES.has(v)],
+  ['currency', (v) => VALID_CURRENCY_SET.has(v)],
+  ['usdRate', isValidRate],
+  ['numberStyle', (v) => VALID_NUMBER_STYLES.has(v)],
 ];
 
 export const DEFAULT_PREFERENCES = Object.freeze({
@@ -28,6 +35,10 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   fontScale: 'md',
   chartScale: 'linear',
   historyRange: 30,
+  currency: 'USD',
+  usdRate: null,
+  numberStyle: 'auto',
+  keepLedger: true,
 });
 
 function sanitizeOverrides(input) {
@@ -42,13 +53,16 @@ function sanitizeOverrides(input) {
 }
 
 /**
- * Preferences schema v5:
+ * Preferences schema v6:
  * - `capacityOverrides[modelKey]`: per-model-family window overrides
  * - `sessionStartPill`: inject a 0-token `user_markdown` panel pill at `SessionStart`
  * - `inlineContextAlert`: inject a 0-token `user_markdown` warning once per compaction cycle at >=85%
  * - `showConversationTitles`: opt in to exposing short user-message excerpts to authenticated UI
  * - `theme` (`auto`|`light`|`dark`), `fontScale` (`sm`|`md`|`lg`), `chartScale` (`linear`|`log`),
  *   `historyRange` (1|7|14|30|90 days): dashboard display settings
+ * - v6: `currency` (USD|CNY|EUR|JPY|GBP|HKD), `usdRate` (custom units per USD or null for the
+ *   built-in rate), `numberStyle` (`auto`|`western` K/M|`cjk` 万/亿), `keepLedger` (keep token
+ *   totals of deleted conversations in the private usage cache)
  */
 export function sanitizePreferences(input) {
   const obj = input && typeof input === 'object' ? input : {};
@@ -62,6 +76,7 @@ export function sanitizePreferences(input) {
       ? obj.inlineContextAlert
       : DEFAULT_PREFERENCES.inlineContextAlert,
     showConversationTitles: obj.showConversationTitles === true,
+    keepLedger: typeof obj.keepLedger === 'boolean' ? obj.keepLedger : DEFAULT_PREFERENCES.keepLedger,
     ...Object.fromEntries(DISPLAY_KEYS.map(([key, valid]) => [key, valid(obj[key]) ? obj[key] : DEFAULT_PREFERENCES[key]])),
   };
 }
@@ -98,6 +113,7 @@ export function writePreferences(patch, env = process.env) {
     showConversationTitles: typeof body.showConversationTitles === 'boolean'
       ? body.showConversationTitles
       : current.showConversationTitles,
+    keepLedger: typeof body.keepLedger === 'boolean' ? body.keepLedger : current.keepLedger,
     ...Object.fromEntries(DISPLAY_KEYS.map(([key, valid]) => [key, valid(body[key]) ? body[key] : current[key]])),
   };
 

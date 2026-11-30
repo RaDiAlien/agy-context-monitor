@@ -1,13 +1,13 @@
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
 import { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } from './i18n.js';
-import { $, el, formatRelative, formatTokens, mount, shortModel, AGENT_MODEL_LABEL } from './format.js';
+import { $, configureNumbers, el, formatRelative, formatTokens, mount, shortModel, AGENT_MODEL_LABEL } from './format.js';
 import { hideTip } from './charts.js';
 import { renderOverview, tickOverview } from './view-overview.js';
 import { renderCalls } from './view-calls.js';
 import { renderSessions } from './view-sessions.js';
 import { renderUsage } from './view-usage.js';
 import { renderSettings } from './view-settings.js';
-import { openExport } from './export.js';
+import { openExport, openHandoff } from './export.js';
 
 const AUTO_FOLLOW_VAL = '__auto__';
 const TABS = ['overview', 'calls', 'sessions', 'usage'];
@@ -26,13 +26,15 @@ const state = {
   conversations: [],
   history: null,
   historyRange: 30,
+  historyOffset: 0,
   historyLoadedAt: 0,
+  workspaceUris: [],
   rendered: { overview: '', calls: '', sessions: '', usage: '', settings: '' },
   view: {
     overview: { compView: 'bar' },
-    calls: { filter: 'all', sortKey: 'stepIndex', sortDir: 'desc', limit: 120 },
+    calls: { filter: 'all', sortKey: 'stepIndex', sortDir: 'desc', limit: 120, search: '', subView: 'list', toolSort: 'calls' },
     sessions: { kind: 'user', sort: 'recent', limit: 60 },
-    usage: { rank: 'model', includeCache: false },
+    usage: { rank: 'model', includeCache: false, stack: 'type' },
   },
   pollTimer: null,
   tick: 0,
@@ -99,6 +101,7 @@ function applyAppearance() {
     root.dataset.theme = theme;
   }
   root.dataset.font = prefs.fontScale ?? 'md';
+  configureNumbers(prefs);
   root.dataset.layout = isFull ? 'full' : 'pane';
 }
 
@@ -147,8 +150,11 @@ const actions = {
       applyAppearance();
       if (patch.historyRange) {
         state.historyRange = prefs.historyRange;
+        state.historyOffset = 0;
         await refreshHistory(true);
       }
+      if ('keepLedger' in patch && state.activeTab === 'usage') await refreshHistory(true);
+      syncConvSelect();
       if (localeChanged || titlesChanged) await refreshConversations();
       if (titlesChanged && state.activeTab === 'usage') await refreshHistory(true);
       await refreshMetrics();
@@ -159,6 +165,18 @@ const actions = {
   },
   setView(viewName, patch) {
     Object.assign(state.view[viewName], patch);
+    rerender(true);
+  },
+  goToStep(stepIndex) {
+    Object.assign(state.view.calls, { subView: 'list', filter: 'all', search: `#${stepIndex}`, limit: 120 });
+    switchTab('calls');
+  },
+  openHandoff() {
+    openHandoff({ state, getJson });
+  },
+  setHistoryOffset(offset) {
+    state.historyOffset = Math.max(0, Math.min(520, Math.trunc(offset) || 0));
+    refreshHistory(true);
     rerender(true);
   },
   rerender: () => rerender(true),
@@ -249,6 +267,7 @@ async function refreshMetrics(force = false) {
     if (targetId) params.push(`conversationId=${encodeURIComponent(targetId)}`);
   }
   if (force) params.push('refresh=1');
+  if (state.workspaceUris.length) params.push(`ws=${encodeURIComponent(state.workspaceUris.join('\n'))}`);
   const query = params.length ? `?${params.join('&')}` : '';
   const data = await getJson(`/api/metrics${query}`);
   if (!data) return;
@@ -273,9 +292,13 @@ async function refreshMetrics(force = false) {
 }
 
 async function refreshHistory(force = false) {
-  if (!force && state.history && Date.now() - state.historyLoadedAt < 30_000 && state.history.range?.days === state.historyRange) return;
-  const data = await getJson(`/api/history?range=${state.historyRange}`);
+  const offset = state.historyOffset || 0;
+  if (!force && state.history && Date.now() - state.historyLoadedAt < 30_000 && state.history.range?.days === state.historyRange
+    && (state.history.range?.offset || 0) === offset) return;
+  const data = await getJson(`/api/history?range=${state.historyRange}&offset=${offset}`);
   if (!data) return;
+  // Ignore late responses for a period the user already paged away from.
+  if (data.range && ((data.range.offset || 0) !== (state.historyOffset || 0) || data.range.days !== state.historyRange)) return;
   state.history = data;
   state.historyLoadedAt = Date.now();
   rerender();
@@ -293,7 +316,7 @@ function viewKey(tab) {
     case 'sessions':
       return `${common}|${state.conversations.length}|${state.conversations.slice(0, 10).map((c) => `${c.conversationId}:${c.title || ''}:${c.updatedAtMs}`).join(',')}|${state.hostConvId}`;
     case 'usage':
-      return `${common}|${state.historyLoadedAt}`;
+      return `${common}|${state.historyLoadedAt}|${state.historyOffset}`;
     case 'settings':
       return `${common}|${m?.model?.key}|${m?.model?.capacityTokens}`;
     default:
@@ -311,6 +334,10 @@ function rerender(force = false) {
   state.rendered[tab] = key;
   const ctx = { state, actions, width: state.width };
   hideTip();
+  // Keep focus / caret in inputs (e.g. the Calls search box) across re-renders.
+  const active = document.activeElement;
+  const focusId = active && active.id && panel.contains(active) ? active.id : null;
+  const caret = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
   switch (tab) {
     case 'overview':
       renderOverview(panel, state.metrics, ctx);
@@ -329,6 +356,15 @@ function rerender(force = false) {
       break;
     default:
       break;
+  }
+  if (focusId) {
+    const node = document.getElementById(focusId);
+    if (node && node !== document.activeElement) {
+      node.focus({ preventScroll: true });
+      if (caret && typeof node.setSelectionRange === 'function') {
+        try { node.setSelectionRange(caret[0], caret[1]); } catch { /* number inputs */ }
+      }
+    }
   }
 }
 
@@ -397,7 +433,7 @@ $('btn-follow-active').addEventListener('click', () => {
 });
 $('btn-jump-conv').addEventListener('click', () => actions.openConversation(state.metrics?.conversationId));
 $('btn-settings').addEventListener('click', () => switchTab(state.activeTab === 'settings' ? state.previousTab : 'settings'));
-$('btn-export').addEventListener('click', () => openExport({ state, getJson }));
+$('btn-export').addEventListener('click', () => openExport({ state, getJson, onHandoff: () => actions.openHandoff() }));
 $('btn-refresh').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.classList.add('spin');
@@ -424,6 +460,26 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') document.querySelector('.modal-backdrop')?.remove();
 });
 
+// ------------------------------------------------------------------ workspace (official SDK API)
+
+async function initWorkspaces() {
+  const sidecar = window.sidecar;
+  if (typeof sidecar?.getWorkspaceUris !== 'function') return;
+  try {
+    const uris = await Promise.race([
+      sidecar.getWorkspaceUris(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (Array.isArray(uris)) state.workspaceUris = uris.filter((u) => typeof u === 'string').slice(0, 4);
+    sidecar.onWorkspaceChange?.((next) => {
+      state.workspaceUris = Array.isArray(next) ? next.filter((u) => typeof u === 'string').slice(0, 4) : [];
+      refreshMetrics();
+    });
+  } catch {
+    // Workspace rules are optional; global rules / skills / MCP are still scanned.
+  }
+}
+
 // ------------------------------------------------------------------ boot
 
 try {
@@ -431,6 +487,7 @@ try {
   applyStaticTexts();
   if (isZh()) document.documentElement.lang = 'zh-CN';
   refreshConversations().then(() => refreshMetrics());
+  initWorkspaces().then(() => { if (state.workspaceUris.length) refreshMetrics(); });
   startPolling();
 } catch (err) {
   const banner = $('connection-status');

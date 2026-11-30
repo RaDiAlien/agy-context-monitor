@@ -63,9 +63,11 @@ function buildMarkdown(state) {
 function callsCsv(state) {
   const steps = state.metrics?.steps || [];
   return toCsv(
-    ['step', 'turn', 'created_at', 'model', 'context_tokens', 'uncached_input', 'cache_read', 'output', 'cache_hit_pct', 'cache_bust', 'tools', 'elapsed_sec', 'tps', 'est_cost_usd'],
+    ['step', 'turn', 'created_at', 'model', 'context_tokens', 'uncached_input', 'cache_read', 'output', 'cache_hit_pct', 'cache_bust', 'tools',
+      'tool_names', 'tool_errors', 'result_tokens_est', 'thinking_tokens_est', 'elapsed_sec', 'tps', 'est_cost_usd'],
     steps.map((s) => [s.stepIndex, s.turnIndex, s.createdAt, s.model, s.contextTokens, s.uncachedInputTokens, s.cacheReadTokens, s.outputTokens,
-      s.cacheHitRate, s.cacheBust ? s.cacheBustReason : '', s.toolCount, s.elapsedSec, s.tpsEligible ? s.tps : '', s.estimatedCostUsd]),
+      s.cacheHitRate, s.cacheBust ? s.cacheBustReason : '', s.toolCount, (s.tools || []).join(' '), s.toolErrors || 0, s.resultTokens || 0,
+      s.thinkingTokens || 0, s.elapsedSec, s.tpsEligible ? s.tps : '', s.estimatedCostUsd]),
   );
 }
 
@@ -95,9 +97,9 @@ async function copyText(text, body, status) {
   }
 }
 
-function download(filename, text, body, status) {
+function download(filename, text, body, status, type = 'text/csv;charset=utf-8') {
   try {
-    const blob = new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\ufeff', text], { type });
     const url = URL.createObjectURL(blob);
     const a = el('a', { href: url, download: filename });
     document.body.appendChild(a);
@@ -110,10 +112,52 @@ function download(filename, text, body, status) {
   }
 }
 
-export async function openExport({ state, getJson }) {
+function modalShell(title, body, status) {
+  const close = () => backdrop.remove();
+  const backdrop = el('div.modal-backdrop', { onclick: (e) => { if (e.target === backdrop) close(); } },
+    el('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      el('header.modal-head', el('h3', title), el('button.icon-btn', { type: 'button', 'aria-label': t('close'), onclick: close }, '✕')),
+      body,
+      status,
+    ));
+  document.body.appendChild(backdrop);
+  return backdrop;
+}
+
+/** Handoff brief: generated on demand by the sidecar from the local transcript, never stored. */
+export async function openHandoff({ state, getJson }) {
   document.querySelector('.modal-backdrop')?.remove();
-  if (!state.history || state.history.range?.days !== state.historyRange) {
-    const data = await getJson(`/api/history?range=${state.historyRange}`);
+  const convId = state.metrics?.conversationId;
+  const status = el('div.export-status', { role: 'status' });
+  const body = el('div.modal-body', el('p.hint', t('handoffLoading')));
+  const backdrop = modalShell(t('handoffModal'), body, status);
+  backdrop.querySelector('.modal')?.classList.add('modal-wide');
+  if (!convId) {
+    body.replaceChildren(el('p.hint', t('handoffFailed')));
+    return;
+  }
+  const data = await getJson(`/api/handoff?conversationId=${encodeURIComponent(convId)}`);
+  if (!data?.markdown) {
+    body.replaceChildren(el('p.hint', t('handoffFailed')));
+    return;
+  }
+  const area = el('textarea.export-text.handoff-area', { readonly: true, spellcheck: 'false' });
+  area.value = data.markdown;
+  const name = `handoff-${convId.slice(0, 8)}-${stamp()}.md`;
+  body.replaceChildren(
+    el('p.hint', t('handoffNote')),
+    area,
+    el('div.modal-actions',
+      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, `📋 ${t('handoffCopy')}`),
+      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, `⬇ ${t('handoffDownload')}`)),
+  );
+}
+
+export async function openExport({ state, getJson, onHandoff }) {
+  document.querySelector('.modal-backdrop')?.remove();
+  const offset = state.historyOffset || 0;
+  if (!state.history || state.history.range?.days !== state.historyRange || (state.history.range?.offset || 0) !== offset) {
+    const data = await getJson(`/api/history?range=${state.historyRange}&offset=${offset}`);
     if (data) state.history = data;
   }
   const status = el('div.export-status', { role: 'status' });
@@ -121,6 +165,9 @@ export async function openExport({ state, getJson }) {
   const close = () => backdrop.remove();
   const option = (icon, title, desc, run) => el('button.export-option', { type: 'button', onclick: run },
     el('span.export-icon', icon), el('span.export-text-wrap', el('strong', title), el('span.muted.small', desc)));
+  if (state.metrics?.conversationId && onHandoff) {
+    body.append(option('🧳', t('exportHandoff'), t('exportHandoffDesc'), () => onHandoff()));
+  }
   body.append(
     option('📋', t('exportMd'), t('exportMdDesc'), () => copyText(buildMarkdown(state), body, status)),
     option('🧾', t('exportCalls'), fmt('exportCallsDesc', { n: state.metrics?.steps?.length || 0 }),

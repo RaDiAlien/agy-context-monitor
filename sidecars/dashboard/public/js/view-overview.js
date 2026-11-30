@@ -1,7 +1,7 @@
 // Overview tab: context ring, stat tiles, composition, subagents, speed trend.
 import { t, fmt } from './i18n.js';
 import {
-  CATEGORY_COLORS, displayModel, el, formatClock, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel,
+  CATEGORY_COLORS, displayModel, el, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel,
 } from './format.js';
 import { attachTip, lineChart, ring, segBar, svg, waffle } from './charts.js';
 
@@ -196,7 +196,8 @@ function renderTiles(data) {
   const usage = tile(
     t('sessionUsage'), formatTokens(fresh), t('freshUnit'),
     `≈ ${formatUsd(cost.estimatedCostUsd)}${saved >= 0.01 ? ` · ${fmt('savedShort', { usd: formatUsd(saved) })}` : ''}`,
-    el('div.tile-foot', fmt('callsCount', { n: totals.plannerSteps || 0 })),
+    el('div.tile-foot', fmt('callsCount', { n: totals.plannerSteps || 0 }),
+      data.insights?.thinking?.totalTokens > 0 ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}` : ''),
     fmt('usageTip', {
       out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
       full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
@@ -283,12 +284,164 @@ function renderComposition(data, ctx) {
     }),
   );
 
+  const residual = renderResidual(comp, data.contextSources);
   return card(t('composition'), {
     right: el('div.head-actions', chip(t('estimated'), { tone: 'muted', tip: t('estimatedTip') }), toggle),
   },
   el('div.comp-visual', visual),
   list,
-  el('p.hint', comp.overEstimated ? t('compOverNote') : t('compNote')));
+  residual,
+  el('p.hint', comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))));
+}
+
+const RESIDUAL_COLORS = {
+  rules: 'var(--p3)',
+  skills: 'var(--p4)',
+  mcp: 'var(--p6)',
+  systemPrompt: 'var(--c-residual)',
+};
+
+/** Rules / skill index / MCP / system prompt split of the `systemAndTools` residual. */
+function renderResidual(comp, sources) {
+  const parts = comp.residual?.parts?.filter((p) => p.tokens > 0);
+  if (!parts?.length || !sources) return null;
+  const labels = t('res');
+  const tips = t('resTip');
+  const total = parts.reduce((a, p) => a + p.tokens, 0) || 1;
+  const tipFor = (key) => {
+    if (key === 'rules') return tips.rules.replace('{n}', String(sources.rules?.filter((r) => r.tokens > 0).length || 0));
+    if (key === 'skills') return tips.skills.replace('{n}', String(sources.skills?.count || 0));
+    if (key === 'mcp') {
+      return tips.mcp.replace('{servers}', String(sources.mcp?.servers?.length || 0))
+        .replace('{tools}', String(sources.mcp?.tools || 0))
+        .replace('{schema}', formatTokens(sources.mcp?.schemaTokens || 0));
+    }
+    return tips.systemPrompt;
+  };
+  return el('div.residual',
+    el('div.residual-bar', ...parts.map((p) => {
+      const seg = el('span.residual-seg', { style: { width: `${(p.tokens / total) * 100}%`, background: RESIDUAL_COLORS[p.key] } });
+      attachTip(seg, `${labels[p.key]}: ${formatTokens(p.tokens)}\n${tipFor(p.key)}`);
+      return seg;
+    })),
+    el('div.residual-list', ...parts.map((p) => {
+      const row = el('div.residual-row',
+        el('span.residual-branch', '↳'),
+        el('i.swatch', { style: { background: RESIDUAL_COLORS[p.key] } }),
+        el('span.residual-name', labels[p.key] || p.key),
+        el('span.rank-val.num', formatTokens(p.tokens)),
+      );
+      attachTip(row, `${labels[p.key]}: ${formatTokens(p.tokens)} (${((p.tokens / (comp.totalTokens || 1)) * 100).toFixed(1)}%)\n${tipFor(p.key)}`);
+      return row;
+    })),
+  );
+}
+
+// ------------------------------------------------------------------ this turn
+
+/** Summary of the latest user turn from the per-call rows. */
+export function summarizeTurn(steps, checkpoints = []) {
+  if (!steps?.length) return null;
+  const turnIndex = steps[steps.length - 1].turnIndex;
+  const rows = steps.filter((s) => s.turnIndex === turnIndex);
+  if (!rows.length) return null;
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  const prev = [...steps].reverse().find((s) => s.turnIndex < turnIndex && s.contextTokens > 0);
+  const compacted = checkpoints.some((c) => c.stepIndex > (prev?.stepIndex ?? first.stepIndex - 1) && c.stepIndex < last.stepIndex);
+  const base = prev?.contextTokens ?? first.promptTokens ?? 0;
+  const sum = (key) => rows.reduce((a, s) => a + (s[key] || 0), 0);
+  const endMs = last.createdAtMs ? last.createdAtMs + Math.round((last.elapsedSec || 0) * 1000) : 0;
+  const output = sum('outputTokens');
+  const thinking = sum('thinkingTokens');
+  return {
+    turnIndex,
+    calls: rows.length,
+    tools: sum('toolCount'),
+    errors: sum('toolErrors'),
+    busts: rows.filter((s) => s.cacheBust).length,
+    growth: compacted ? null : (last.contextTokens || 0) - base,
+    compacted,
+    output,
+    thinking,
+    thinkingPct: output > 0 ? Math.min(100, Math.round((thinking / output) * 100)) : 0,
+    cost: sum('estimatedCostUsd'),
+    elapsedSec: first.createdAtMs && endMs > first.createdAtMs ? (endMs - first.createdAtMs) / 1000 : null,
+  };
+}
+
+function renderTurn(data) {
+  const turn = summarizeTurn(data.steps, data.checkpoints);
+  if (!turn || data.context?.justCompacted) return null;
+  const running = data.sessionTotals?.activeStepStatus && /RUNNING|PENDING|GENERATING/i.test(data.sessionTotals.activeStepStatus);
+  const stat = (label, value, cls = '') => el(`div.turn-stat${cls}`, el('span.turn-label', label), el('span.turn-value.num', value));
+  const node = el('section.card.turn-card',
+    el('div.turn-head',
+      el('span.turn-title', `${t('turnTitle')} · ${fmt('turnN', { n: turn.turnIndex })}`),
+      running ? el('span.turn-live', t('turnRunning')) : null,
+      turn.errors ? el('span.chip.chip-crit', `⚠ ${turn.errors}`) : null,
+      turn.busts ? el('span.chip.chip-warn', `⚡ ${turn.busts}`) : null),
+    el('div.turn-stats',
+      stat(t('turnCalls'), String(turn.calls)),
+      stat(t('turnTools'), String(turn.tools)),
+      stat(t('turnGrowth'), turn.compacted ? '↺' : `${turn.growth >= 0 ? '+' : ''}${formatTokens(turn.growth)}`, turn.growth > 30_000 ? '.turn-hot' : ''),
+      stat(t('turnOut'), formatTokens(turn.output)),
+      stat(t('turnTime'), turn.elapsedSec !== null ? formatDuration(turn.elapsedSec) : '--'),
+      stat(t('turnCost'), formatUsd(turn.cost)),
+    ),
+    turn.thinking > 0
+      ? el('div.turn-think', el('span.turn-think-bar', el('span', { style: { width: `${turn.thinkingPct}%` } })), el('span.muted.small', fmt('turnThinking', { pct: turn.thinkingPct })))
+      : null,
+  );
+  attachTip(node, `${fmt('turnTip', {
+    n: turn.turnIndex, calls: turn.calls, tools: turn.tools, errors: turn.errors, busts: turn.busts,
+    thinking: formatTokens(turn.thinking), pct: turn.thinkingPct,
+  })}${turn.compacted ? `\n${t('turnCompacted')}` : ''}\n${t('thinkingTip')}`);
+  return node;
+}
+
+// ------------------------------------------------------------------ context hogs
+
+const HOG_ICONS = { toolResult: '🔧', user: '👤', assistant: '✦', system: '⚙' };
+
+function renderHogs(data, ctx) {
+  const hogs = data.insights?.hogs || [];
+  if (!hogs.length) return null;
+  const kinds = t('hogKinds');
+  const max = Math.max(...hogs.map((h) => h.tokens), 1);
+  const rows = hogs.map((h) => {
+    const name = h.kind === 'toolResult' ? `${h.tool}${h.label ? ` · ${h.label}` : ''}` : kinds[h.kind] || h.kind;
+    const row = el('button.hog-row', {
+      type: 'button',
+      disabled: h.callStepIndex === null || h.callStepIndex === undefined,
+      onclick: () => (h.callStepIndex !== null && h.callStepIndex !== undefined ? ctx.actions.goToStep(h.callStepIndex) : null),
+    },
+    el('span.hog-icon', HOG_ICONS[h.kind] || '•'),
+    el('span.hog-name', el('span.hog-title', name), el('span.hog-step.mono', `#${h.stepIndex ?? '-'}`)),
+    el('span.rank-bar', el('span.rank-fill', { style: { width: `${(h.tokens / max) * 100}%`, background: h.error ? 'var(--crit)' : 'var(--c-toolresult)' } })),
+    el('span.rank-val.num', formatTokens(h.tokens)),
+    el('span.rank-pct.num', `${h.percent.toFixed(1)}%`));
+    attachTip(row, fmt('hogTip', { step: h.stepIndex ?? '-', kind: kinds[h.kind] || h.kind, tokens: formatTokens(h.tokens), pct: h.percent }));
+    return row;
+  });
+  return card(t('hogsTitle'), { right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })) },
+    el('div.hog-list', rows),
+    el('p.hint', t('hogsHint')));
+}
+
+// ------------------------------------------------------------------ handoff
+
+function renderHandoff(data, ctx) {
+  if (!data.conversationId || data.conversationKind === 'agent') return null;
+  const pct = data.context?.usedPercent || 0;
+  const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
+  return el(`section.card.handoff-card${urgent ? '.handoff-urgent' : ''}`,
+    el('div.handoff-main',
+      el('div.handoff-text',
+        el('h3.card-title', `🧳 ${t('handoffTitle')}`),
+        el('p.handoff-desc', urgent ? fmt('handoffUrgent', { pct: Math.round(pct) }) : t('handoffDesc'))),
+      el(`button.btn${urgent ? '.btn-primary' : ''}`, { type: 'button', onclick: () => ctx.actions.openHandoff() }, t('handoffBtn'))),
+  );
 }
 
 // ------------------------------------------------------------------ subagents
@@ -362,8 +515,8 @@ export function renderOverview(container, data, ctx) {
   const mainColW = width >= 860 ? Math.floor((width - 12) * (1.35 / 2.35)) : width;
   mount(container,
     el('div.overview-grid',
-      el('div.col-main', renderHero(data, width), renderTiles(data), renderTrend(data, mainColW)),
-      el('div.col-side', renderComposition(data, ctx), renderSubagents(data, ctx)),
+      el('div.col-main', renderHero(data, width), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
+      el('div.col-side', renderHandoff(data, ctx), renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
     ));
   tickOverview(ctx.state);
 }

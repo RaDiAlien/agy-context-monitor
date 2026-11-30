@@ -1,6 +1,6 @@
 // Settings panel: display, context window override, in-chat hints, privacy, about.
 import { t, fmt } from './i18n.js';
-import { el, formatTokens, mount } from './format.js';
+import { CURRENCY_CODES, defaultRate, el, formatTokens, mount } from './format.js';
 
 function segmented(options, value, onPick) {
   return el('div.seg-control',
@@ -36,6 +36,37 @@ export function renderSettings(container, data, ctx) {
     settingRow(t('setChartScale'), segmented([['linear', t('scaleLinear')], ['log', t('scaleLog')]], prefs.chartScale || 'linear', (v) => set({ chartScale: v })), t('setChartScaleHint')),
   );
 
+  const currency = prefs.currency || 'USD';
+  const rateInput = el('input.rate-input', {
+    id: 'rate-input',
+    type: 'number',
+    min: '0.0001',
+    step: 'any',
+    inputmode: 'decimal',
+    placeholder: String(defaultRate(currency)),
+    value: prefs.usdRate ?? '',
+    disabled: currency === 'USD',
+    onchange: (e) => {
+      const v = Number(e.target.value);
+      set({ usdRate: e.target.value === '' ? null : (Number.isFinite(v) && v > 0 ? v : null) });
+    },
+  });
+  const currencySelect = el('select.setting-select', {
+    'aria-label': t('setCurrency'),
+    onchange: (e) => set({ currency: e.target.value, usdRate: null }),
+  }, ...CURRENCY_CODES.map((code) => el('option', { value: code, selected: code === currency }, code)));
+  const numbers = el('section.card',
+    el('header.card-head', el('h3.card-title', t('setNumbers'))),
+    settingRow(t('setCurrency'), currencySelect, t('setCurrencyHint')),
+    currency !== 'USD'
+      ? settingRow(t('setRate'), el('div.rate-row', rateInput,
+        prefs.usdRate !== null && prefs.usdRate !== undefined
+          ? el('button.mini-btn', { type: 'button', onclick: () => set({ usdRate: null }) }, t('rateReset'))
+          : null), fmt('setRateHint', { rate: defaultRate(currency) }))
+      : null,
+    settingRow(t('setNumberStyle'), segmented(Object.entries(t('numberStyles')), prefs.numberStyle || 'auto', (v) => set({ numberStyle: v }))),
+  );
+
   const windowCard = el('section.card',
     el('header.card-head', el('h3.card-title', t('setWindow')), el('span.muted.small', `${model.overridden ? t('windowManual') : t('windowAuto')} · ${formatTokens(model.capacityTokens || 0)}`)),
     el('div.preset-pills', ...presets.map((p) => el(`button.preset-pill${p.id === activePreset ? '.active' : ''}`, {
@@ -56,6 +87,7 @@ export function renderSettings(container, data, ctx) {
   const privacy = el('section.card',
     el('header.card-head', el('h3.card-title', t('setPrivacy'))),
     settingRow(t('titlesToggle'), toggle(prefs.showConversationTitles === true, (v) => set({ showConversationTitles: v }), t('titlesToggle')), t('titlesPrivacyNote')),
+    settingRow(t('ledgerToggle'), toggle(prefs.keepLedger !== false, (v) => set({ keepLedger: v }), t('ledgerToggle')), t('ledgerHint')),
   );
 
   const about = el('section.card',
@@ -71,5 +103,5 @@ export function renderSettings(container, data, ctx) {
     el('div.settings-head',
       el('button.mini-btn', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, `← ${t('back')}`),
       el('h2.settings-title', t('settings'))),
-    el('div.settings-grid', display, windowCard, hints, privacy, about));
+    el('div.settings-grid', display, numbers, windowCard, hints, privacy, about));
 }

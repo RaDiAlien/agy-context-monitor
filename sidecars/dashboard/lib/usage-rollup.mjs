@@ -29,6 +29,30 @@ const DAYS_WINDOW = 30;
 const HEATMAP_DAYS = 26 * 7;
 export const VALID_RANGE_DAYS = Object.freeze([1, 7, 14, 30, 90]);
 const MAX_RANGE_SESSIONS = 100;
+const DAY_MS = 24 * 3600 * 1000;
+const MAX_LEDGER_ENTRIES = 5000;
+const LEDGER_PREFIX = 'archived:';
+
+/** Token buckets only (no titles, no text) of a conversation whose transcript was deleted. */
+function toLedgerEntry(summary, nowMs) {
+  return {
+    kind: summary.kind === 'agent' ? 'agent' : 'user',
+    model: summary.model ?? UNKNOWN_MODEL_LABEL,
+    surface: summary.surface || 'desktop',
+    updatedAtMs: summary.updatedAtMs || 0,
+    archivedAtMs: nowMs,
+    dailyBuckets: summary.dailyBuckets || {},
+    dailyModelBuckets: summary.dailyModelBuckets || {},
+    hourlyBuckets: summary.hourlyBuckets || {},
+  };
+}
+
+function trimLedger(ledger) {
+  const ids = Object.keys(ledger);
+  if (ids.length <= MAX_LEDGER_ENTRIES) return;
+  ids.sort((a, b) => (ledger[a].updatedAtMs || 0) - (ledger[b].updatedAtMs || 0));
+  for (const id of ids.slice(0, ids.length - MAX_LEDGER_ENTRIES)) delete ledger[id];
+}
 
 function roundUsd(value) {
   return Number((Number(value) || 0).toFixed(4));
@@ -275,6 +299,8 @@ export function computeUsageRollup({
   withHeaders = false,
   hostTitles = null,
   rangeDays = null,
+  rangeOffset = 0,
+  keepLedger = true,
   capacityOverrides = null,
 } = {}) {
   const roots = resolveAllAppDataRoots(env);
@@ -339,10 +365,29 @@ export function computeUsageRollup({
     transcriptPaths.set(convId, info.transcriptPath);
   }
 
+  if (!keepLedger && cache.ledger) {
+    delete cache.ledger;
+    dirty = true;
+  }
   for (const oldId of Object.keys(cache.files)) {
     if (!activeIds.has(oldId)) {
+      const gone = cache.files[oldId];
+      if (keepLedger && gone && (gone.stepCount || 0) > 0) {
+        cache.ledger = cache.ledger && typeof cache.ledger === 'object' ? cache.ledger : {};
+        cache.ledger[oldId] = toLedgerEntry(gone, nowMs);
+        trimLedger(cache.ledger);
+      }
       delete cache.files[oldId];
       dirty = true;
+    }
+  }
+  if (cache.ledger) {
+    // A conversation that reappears (e.g. restored) is counted from its transcript again.
+    for (const id of activeIds) {
+      if (cache.ledger[id]) {
+        delete cache.ledger[id];
+        dirty = true;
+      }
     }
   }
 
@@ -795,10 +840,41 @@ export function computeUsageRollup({
     ? Number(((grandSavedUsd / grandFullCostUsd) * 100).toFixed(1))
     : 0;
 
-  const ranged = VALID_RANGE_DAYS.includes(rangeDays)
-    ? computeRangeRollup({ conversations, files: cache.files, rangeDays, nowMs })
-    : null;
-  const heatmap = ranged ? computeHeatmap({ conversations, files: cache.files, nowMs }) : null;
+  let ranged = null;
+  let heatmap = null;
+  if (VALID_RANGE_DAYS.includes(rangeDays)) {
+    // Deleted conversations stay in the statistics through the private token ledger.
+    const ledgerConvs = [];
+    const files = { ...cache.files };
+    if (keepLedger && cache.ledger) {
+      for (const [id, entry] of Object.entries(cache.ledger)) {
+        const key = `${LEDGER_PREFIX}${id}`;
+        files[key] = entry;
+        ledgerConvs.push({
+          conversationId: key,
+          kind: entry.kind,
+          model: entry.model,
+          workspace: null,
+          surface: entry.surface,
+          updatedAtMs: entry.updatedAtMs,
+          archived: true,
+          title: null,
+        });
+      }
+    }
+    const offset = Number.isInteger(rangeOffset) && rangeOffset > 0 ? rangeOffset : 0;
+    const allConvs = [...conversations, ...ledgerConvs];
+    ranged = computeRangeRollup({
+      conversations: allConvs,
+      files,
+      rangeDays,
+      nowMs: nowMs - offset * rangeDays * DAY_MS,
+    });
+    ranged.offset = offset;
+    ranged.startKey = ranged.series[0]?.key ?? null;
+    ranged.endKey = ranged.series[ranged.series.length - 1]?.key ?? null;
+    heatmap = computeHeatmap({ conversations: allConvs, files, nowMs });
+  }
 
   return {
     timezone: 'UTC+8',
@@ -881,13 +957,20 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
   const seriesKeys = hourly
     ? Array.from({ length: 24 }, (_, h) => `${todayKey}T${String(h).padStart(2, '0')}`)
     : dates;
-  const series = new Map(seriesKeys.map((key) => [key, emptyUsage({ key })]));
+  const series = new Map(seriesKeys.map((key) => [key, emptyUsage({ key, models: {} })]));
+  const addSeriesModel = (slot, modelName, bucket) => {
+    const m = slot.models[modelName] ?? (slot.models[modelName] = { input: 0, output: 0, cache: 0 });
+    m.input += bucket.inputTokens || 0;
+    m.output += bucket.outputTokens || 0;
+    m.cache += bucket.cacheReadTokens || 0;
+  };
   const models = new Map();
   const workspaces = new Map();
   const surfaces = new Map();
   const sessions = [];
   const totals = emptyUsage({ conversations: 0, userConversations: 0 });
   const activeDates = new Set();
+  let archivedInRange = 0;
 
   for (const conv of conversations) {
     const summary = files[conv.conversationId];
@@ -917,6 +1000,7 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
         if (!hourly) {
           const day = series.get(dateKey);
           addBucket(day, bucket);
+          addSeriesModel(day, modelName, bucket);
           day.estimatedCostUsd += cost.estimatedCostUsd;
           day.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
         }
@@ -933,6 +1017,7 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
           outputTokens: bucket.outputTokens,
         });
         addBucket(slot, bucket);
+        addSeriesModel(slot, conv.model, bucket);
         slot.estimatedCostUsd += cost.estimatedCostUsd;
         slot.fullCostWithoutCacheUsd += cost.fullCostWithoutCacheUsd;
       }
@@ -941,6 +1026,7 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
 
     totals.conversations += 1;
     if (conv.kind === 'user') totals.userConversations += 1;
+    if (conv.archived) archivedInRange += 1;
     addBucket(totals, usage);
     totals.estimatedCostUsd += usage.estimatedCostUsd;
     totals.fullCostWithoutCacheUsd += usage.fullCostWithoutCacheUsd;
@@ -971,6 +1057,7 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
       workspace: conv.workspace ?? null,
       surface: surfaceKey,
       updatedAtMs: conv.updatedAtMs,
+      archived: Boolean(conv.archived),
     }));
   }
 
@@ -990,6 +1077,7 @@ function computeRangeRollup({ conversations, files, rangeDays, nowMs }) {
     byWorkspace: [...workspaces.values()].map(finalizeUsage).sort(byFresh),
     bySurface: [...surfaces.values()].map(finalizeUsage).sort(byFresh),
     sessions: sessions.sort(byFresh).slice(0, MAX_RANGE_SESSIONS),
+    ledgerConversations: archivedInRange,
   };
 }
 

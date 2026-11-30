@@ -17,16 +17,53 @@ function seriesLabel(item, granularity) {
   return item.key.slice(5).replace('-', '/');
 }
 
+const MAX_STACK_MODELS = 6;
+
+/** Top models of the range (by fresh tokens), the rest folded into "Other". */
+function stackModels(range, includeCache) {
+  const totals = new Map();
+  for (const item of range.series) {
+    for (const [name, m] of Object.entries(item.models || {})) {
+      totals.set(name, (totals.get(name) || 0) + m.input + m.output + (includeCache ? m.cache : 0));
+    }
+  }
+  const ranked = [...totals.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const top = ranked.slice(0, MAX_STACK_MODELS).map(([name], i) => ({ name, color: paletteColor(name, i) }));
+  return { top, hasOther: ranked.length > MAX_STACK_MODELS };
+}
+
 function renderChart(range, ctx) {
   const view = ctx.state.view.usage;
   const scale = ctx.state.prefs?.chartScale || 'linear';
   const granularity = range.granularity;
+  const byModel = view.stack === 'model';
+  const models = byModel ? stackModels(range, view.includeCache) : null;
+  const topNames = new Set(models?.top.map((m) => m.name) || []);
   const bars = range.series.map((item) => {
-    const parts = [
-      { value: item.inputTokens, color: 'var(--c-fresh)' },
-      { value: item.outputTokens, color: 'var(--c-output)' },
-    ];
-    if (view.includeCache) parts.push({ value: item.cacheReadTokens, color: 'var(--c-cached)' });
+    let parts;
+    if (byModel) {
+      const val = (m) => (m ? m.input + m.output + (view.includeCache ? m.cache : 0) : 0);
+      parts = models.top.map((m) => ({ value: val(item.models?.[m.name]), color: m.color }));
+      if (models.hasOther) {
+        const other = Object.entries(item.models || {}).filter(([n]) => !topNames.has(n)).reduce((a, [, m]) => a + val(m), 0);
+        parts.push({ value: other, color: 'var(--p8)' });
+      }
+    } else {
+      parts = [
+        { value: item.inputTokens, color: 'var(--c-fresh)' },
+        { value: item.outputTokens, color: 'var(--c-output)' },
+      ];
+      if (view.includeCache) parts.push({ value: item.cacheReadTokens, color: 'var(--c-cached)' });
+    }
+    const modelLines = byModel
+      ? `\n${Object.entries(item.models || {})
+        .map(([n, m]) => [n, m.input + m.output + (view.includeCache ? m.cache : 0)])
+        .filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([n, v]) => `· ${displayModel(n)} ${formatTokens(v)}`)
+        .join('\n')}`
+      : '';
     const label = granularity === 'hour' ? `${item.key.slice(0, 10)} ${item.key.slice(11, 13)}:00` : item.key;
     return {
       label: seriesLabel(item, granularity),
@@ -39,11 +76,16 @@ function renderChart(range, ctx) {
         cache: formatTokens(item.cacheReadTokens),
         calls: item.steps,
         cost: formatUsd(item.estimatedCostUsd),
-      }),
+      }) + modelLines,
     };
   });
 
+  const stackLabels = t('stackBy');
   const controls = el('div.head-actions',
+    el('div.seg-control.seg-sm',
+      ...['type', 'model'].map((v) => el(`button.seg-btn${(view.stack || 'type') === v ? '.active' : ''}`, {
+        type: 'button', onclick: () => ctx.actions.setView('usage', { stack: v }),
+      }, stackLabels[v]))),
     el(`button.filter-chip.filter-chip-sm${view.includeCache ? '.active' : ''}`, {
       type: 'button', onclick: () => ctx.actions.setView('usage', { includeCache: !view.includeCache }),
     }, t('includeCache')),
@@ -53,16 +95,21 @@ function renderChart(range, ctx) {
       }, t(s === 'log' ? 'scaleLog' : 'scaleLinear')))),
   );
 
-  const legend = el('div.legend',
-    el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-fresh)' } }), t('freshInput')),
-    el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-output)' } }), t('output')),
-    view.includeCache ? el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-cached)' } }), t('cacheRead')) : null,
-  );
+  const legend = byModel
+    ? el('div.legend',
+      ...models.top.map((m) => el('span.legend-item', el('i.swatch', { style: { background: m.color } }),
+        models.top.filter((o) => shortModel(o.name) === shortModel(m.name)).length > 1 ? displayModel(m.name) : shortModel(m.name))),
+      models.hasOther ? el('span.legend-item', el('i.swatch', { style: { background: 'var(--p8)' } }), t('otherModels')) : null)
+    : el('div.legend',
+      el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-fresh)' } }), t('freshInput')),
+      el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-output)' } }), t('output')),
+      view.includeCache ? el('span.legend-item', el('i.swatch', { style: { background: 'var(--c-cached)' } }), t('cacheRead')) : null,
+    );
 
   // `.usage-grid` switches to 1.5fr / 1fr at 860px; size the SVG to the main column.
   const mainColW = ctx.width >= 860 ? Math.floor((ctx.width - 12) * 0.6) : ctx.width;
   return el('section.card',
-    el('header.card-head', el('h3.card-title', granularity === 'hour' ? t('chartToday') : fmt('chartDays', { n: range.days })), controls),
+    el('header.card-head', el('h3.card-title', chartTitle(range)), controls),
     el('div.chart-box', stackedBars(bars, {
       width: Math.max(220, mainColW - 30),
       height: 160,
@@ -71,6 +118,27 @@ function renderChart(range, ctx) {
     })),
     legend,
     scale === 'log' ? el('p.hint', t('logNote')) : null,
+  );
+}
+
+function periodLabel(range) {
+  if (range.granularity === 'hour') return range.startKey ? range.startKey.slice(0, 10) : '';
+  const fmtKey = (k) => (k ? k.slice(5).replace('-', '/') : '');
+  return `${fmtKey(range.startKey)} – ${fmtKey(range.endKey)}`;
+}
+
+function chartTitle(range) {
+  if (range.offset > 0) return periodLabel(range);
+  return range.granularity === 'hour' ? t('chartToday') : fmt('chartDays', { n: range.days });
+}
+
+function renderPager(range, ctx) {
+  const offset = ctx.state.historyOffset || 0;
+  return el('div.pager',
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pagePrev'), 'aria-label': t('pagePrev'), onclick: () => ctx.actions.setHistoryOffset(offset + 1) }, '‹'),
+    el('span.pager-label.num', periodLabel(range)),
+    el('button.icon-btn.pager-btn', { type: 'button', title: t('pageNext'), 'aria-label': t('pageNext'), disabled: offset === 0, onclick: () => ctx.actions.setHistoryOffset(Math.max(0, offset - 1)) }, '›'),
+    offset > 0 ? el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.setHistoryOffset(0) }, t('pageLatest')) : null,
   );
 }
 
@@ -104,13 +172,20 @@ function rankRows(range, rank, ctx) {
     const names = { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' };
     items = range.bySurface.map((s, i) => ({ name: names[s.surface] || s.surface, color: paletteColor(s.surface, i), row: s, sub: fmt('convs', { n: s.conversations }) }));
   } else {
-    items = range.sessions.slice(0, 30).map((s, i) => ({
-      name: s.kind === 'agent' ? `${t('agentPrefix')} · ${s.conversationId.slice(0, 8)}` : (s.title || s.conversationId.slice(0, 8)),
-      color: paletteColor(s.model, i),
-      row: s,
-      sub: shortModel(s.model),
-      onclick: () => ctx.actions.selectConversation(s.conversationId),
-    }));
+    items = range.sessions.slice(0, 30).map((s, i) => {
+      const id = s.conversationId.replace(/^archived:/, '');
+      let name;
+      if (s.archived) name = `🗃 ${t('archivedSession')} · ${id.slice(0, 8)}`;
+      else if (s.kind === 'agent') name = `${t('agentPrefix')} · ${id.slice(0, 8)}`;
+      else name = s.title || id.slice(0, 8);
+      return {
+        name,
+        color: paletteColor(s.model, i),
+        row: s,
+        sub: shortModel(s.model),
+        onclick: s.archived ? null : () => ctx.actions.selectConversation(s.conversationId),
+      };
+    });
   }
   if (!items.length) return el('div.empty.empty-sm', t('noUsage'));
   const max = Math.max(...items.map((it) => it.row.freshTokens), 1);
@@ -149,7 +224,7 @@ export function renderUsage(container, history, ctx) {
     }, rangeLabels[d])));
 
   const range = history?.range;
-  if (!range || range.days !== currentRange) {
+  if (!range || range.days !== currentRange || (range.offset || 0) !== (ctx.state.historyOffset || 0)) {
     mount(container, rangeControl, el('div.skeleton-stack', el('div.skeleton.sk-row'), el('div.skeleton.sk-card'), el('div.skeleton.sk-card')));
     return;
   }
@@ -177,12 +252,15 @@ export function renderUsage(container, history, ctx) {
 
   mount(container,
     rangeControl,
-    el('div.subhead', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays })),
+    el('div.usage-subbar',
+      renderPager(range, ctx),
+      el('div.subhead', fmt('rangeSummary', { convs: tot.userConversations, agents: tot.conversations - tot.userConversations, days: tot.activeDays }))),
     kpis,
     el('div.usage-grid',
       el('div.col-main', renderChart(range, ctx), renderHeatmap(history.heatmap, ctx)),
       el('div.col-side', rankCard),
     ),
+    range.ledgerConversations ? el('p.hint', fmt('ledgerNote', { n: range.ledgerConversations })) : null,
     el('p.hint', t('usageHint')),
   );
 }

@@ -44,6 +44,9 @@ These controls protect the dashboard's HTTP boundary and accidental cleanup. The
 | **Calls Tab** | Sortable, filterable (`All` / `Tools` / `Cache bust` / `Slow` / `Low cache`) model-call table with sticky headers, turn separators, highlighted auto/manual compaction rows, per-step model and estimated USD cost. |
 | **Sessions & Subagents** | Dedicated **Sessions** tab (filter Mine / Subagents / All, sort by recency / context % / tokens / cost) plus a live **Subagents / Swarm** member panel on Overview with per-member cost share, inspect, and `↗ Open` jump. |
 | **Usage Analytics & Export** | Range selector (`Today` hourly, `7d`, `14d`, `30d`, `90d`), stacked bar chart with **Linear / Log** scale and optional cache-reads series, 26-week calendar heatmap, Model / Project / Session / Client rankings, and one-click **Markdown** copy + **CSV** downloads. |
+| **Context Insight & Handoff (1.4)** | **This turn** strip (calls, tools, context growth, output, visible-thinking share, time, cost); composition residual split into **rules / skill index / MCP tool names / system prompt** from documented customization locations (`~/.gemini/config`, built-in skills, `<appData>/mcp`, workspace `.agents/` via `sidecar.getWorkspaceUris()`); **Context hogs** (largest items since the last compaction, click to locate); one-click **Handoff brief** (verbatim requests, extracted constraints, touched files, recent commands, last summary) generated on demand and never stored. |
+| **Call Diagnostics (1.4)** | **Context growth** sawtooth chart with compaction drops, window line, cache-bust and tool-failure markers; search by `#step` / tool / model; new **Failed** (non-zero exit / step errors) and **Cold start** (idle ≥5 min) filters; per-call tool names, result size and thinking in tooltips; **Tools** ranking (calls, failures, result size, average / max wall time). |
+| **Analytics (1.4)** | Period paging `‹ ›` for every range, **stack by model** toggle, display **currency** (USD / CNY / EUR / JPY / GBP / HKD, custom rate) and **K/M vs 万/亿** units, and an opt-out **token ledger** that keeps daily token counts (no content) of deleted conversations so totals do not shrink. |
 | **Settings & Full-Page View** | Dedicated Settings panel (language, Host/Light/Dark theme, S/M/L text size, chart scale, per-model window override, in-chat 0-token hint toggles, opt-in titles) and responsive wide-screen layout at `/full`. |
 
 ## Directory Layout
@@ -67,9 +70,11 @@ agy-context-monitor/
 │   │   ├── models.mjs               # Model capacity rules, pricing tiers, switch parser
 │   │   ├── transcript.mjs           # Mtime/size cached JSONL parser & hook pairing
 │   │   ├── composition.mjs          # Transient context composition estimator (no text retained)
+│   │   ├── insights.mjs             # Tool ranking, hogs, thinking estimate, on-demand handoff brief
+│   │   ├── context-sources.mjs      # Rules / skill index / MCP schema token scan (names + counts only)
 │   │   ├── metrics.mjs              # Context, cache bust, cost, subagent & TPS metrics
 │   │   ├── usage-rollup.mjs         # Incremental UTC+8 range, hourly, heatmap & ranking rollup
-│   │   ├── preferences.mjs          # Persisted theme, font, scale, overrides & hint toggles (v5)
+│   │   ├── preferences.mjs          # Persisted theme, font, scale, currency, units, ledger & hints (v6)
 │   │   ├── http-security.mjs        # Token auth, Host/Origin/Fetch-Metadata & body bounds
 │   │   └── storage.mjs              # Private 0700/0600 directory marker & symlink guards
 │   └── public/                      # CSP-strict zero-dependency modular web dashboard (`js/*`)
@@ -99,6 +104,13 @@ npm start
 ```
 
 ## Changelog
+
+### 1.4.0
+- Context insight: "This turn" strip with visible-thinking share; composition residual split into rules / skill index / MCP / system prompt using only documented customization locations (names and token estimates only, no file contents returned); "Context hogs" card with click-to-locate.
+- Seamless handoff: on-demand `/api/handoff` Markdown brief (verbatim user requests, constraint sentences, touched files, recent commands, last compaction summary, continuation prompt). Generated in memory and never written to disk.
+- Call diagnostics: context-growth sawtooth chart, search box, `Failed` / `Cold start` filters, per-call tool names / result size / thinking, and a per-tool ranking view with wall time from tool result timestamps.
+- Analytics: `‹ ›` period paging (`/api/history?offset=`), stack-by-model bars, display currency with custom rate, `万/亿` units, and an opt-out private token ledger for deleted conversations.
+- Preferences v6: `currency`, `usdRate`, `numberStyle`, `keepLedger`.
 
 ### 1.3.2
 - Fix: bundle modular frontend (`public/js/*.js`) into a single classic IIFE `public/app.js` via zero-dependency `npm run build-ui` instead of `<script type="module">`, fixing blank/uninitialized rendering inside Antigravity's native sidecar iframe.

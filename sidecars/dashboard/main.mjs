@@ -15,6 +15,8 @@ import { readPreferences, writePreferences } from './lib/preferences.mjs';
 import { readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
 import { computeUsageRollup, VALID_RANGE_DAYS } from './lib/usage-rollup.mjs';
 import { readContextComposition } from './lib/composition.mjs';
+import { buildHandoffMarkdown, readConversationInsights, summarizeInsightsForMetrics } from './lib/insights.mjs';
+import { scanContextSources, splitResidual } from './lib/context-sources.mjs';
 import { fetchHostConversationTitles, getCachedHostTitles } from './lib/conversations-api.mjs';
 import { checkRequest, readJsonBody } from './lib/http-security.mjs';
 
@@ -98,6 +100,39 @@ const APP_VERSION = (() => {
 
 const MODULE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,40}\.js$/;
 const MAX_SUBAGENT_MEMBERS = 40;
+const MAX_RANGE_OFFSET = 520;
+const MAX_STEP_TOOL_NAMES = 12;
+
+/**
+ * Enrich computed metrics with transcript insights (tools, hogs, thinking) and the Turn-0
+ * rules / skills / MCP breakdown of the composition residual.
+ */
+function attachInsights(metrics, transcriptPath, wsParam, env) {
+  const insights = readConversationInsights(transcriptPath);
+  metrics.insights = summarizeInsightsForMetrics(insights, {
+    usedTokens: metrics.context?.usedTokens || 0,
+    outputTokens: metrics.sessionTotals?.outputTokens || 0,
+    justCompacted: Boolean(metrics.context?.justCompacted),
+  });
+  if (insights) {
+    for (const row of metrics.steps || []) {
+      const info = insights.stepInfo.get(row.stepIndex);
+      if (!info) continue;
+      row.tools = info.tools.slice(0, MAX_STEP_TOOL_NAMES);
+      row.toolErrors = info.errors;
+      row.resultTokens = info.resultTokens;
+      row.toolMs = info.toolMs || null;
+      row.thinkingTokens = info.thinkingTokens;
+    }
+  }
+  const workspacePaths = typeof wsParam === 'string' && wsParam ? wsParam.split('\n') : [];
+  const sources = scanContextSources({ env, workspacePaths });
+  metrics.contextSources = sources;
+  if (metrics.composition?.items) {
+    const residual = metrics.composition.items.find((it) => it.key === 'systemAndTools');
+    metrics.composition.residual = splitResidual(residual?.tokens || 0, sources);
+  }
+}
 
 /** Browser ES modules under `public/js/` (flat, lowercase names only). */
 function listModuleFiles() {
@@ -171,6 +206,7 @@ export function createDashboardService({ env = process.env } = {}) {
       const rollup = computeUsageRollup({
         env,
         persistCache: true,
+        keepLedger: prefs.keepLedger,
         withHeaders: prefs.showConversationTitles,
         hostTitles,
         capacityOverrides: prefs.capacityOverrides,
@@ -248,6 +284,7 @@ export function createDashboardService({ env = process.env } = {}) {
       if (!metrics.surface && convMeta?.surface) {
         metrics.surface = convMeta.surface;
       }
+      attachInsights(metrics, transcriptPath, query.ws, env);
 
       return jsonReply(200, {
         ...metrics,
@@ -266,6 +303,7 @@ export function createDashboardService({ env = process.env } = {}) {
       const rollup = computeUsageRollup({
         env,
         persistCache: true,
+        keepLedger: prefs.keepLedger,
         withHeaders: prefs.showConversationTitles,
         hostTitles,
         capacityOverrides: prefs.capacityOverrides,
@@ -280,16 +318,40 @@ export function createDashboardService({ env = process.env } = {}) {
       if (!VALID_RANGE_DAYS.includes(requested)) {
         return jsonReply(400, { error: 'invalid_range' });
       }
+      const offset = query.offset === undefined || query.offset === '' ? 0 : Number(query.offset);
+      if (!Number.isInteger(offset) || offset < 0 || offset > MAX_RANGE_OFFSET) {
+        return jsonReply(400, { error: 'invalid_offset' });
+      }
       const prefs = readPreferences(env);
       const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
       const { conversations, calibration, subagentsByRoot, ...rest } = computeUsageRollup({
         env,
         persistCache: true,
         rangeDays: requested,
+        rangeOffset: offset,
+        keepLedger: prefs.keepLedger,
         withHeaders: prefs.showConversationTitles,
         hostTitles,
       });
       return jsonReply(200, { ...rest, conversationCount: conversations.length });
+    },
+
+    getHandoff(query = {}) {
+      if (!isValidConversationId(query.conversationId)) {
+        return jsonReply(400, { error: 'invalid_conversation_id' });
+      }
+      const convId = query.conversationId.trim();
+      const transcriptPath = resolveTranscriptPath(convId, env);
+      const insights = readConversationInsights(transcriptPath);
+      if (!insights) return jsonReply(404, { error: 'not_found' });
+      const metricsReply = this.getMetrics({ conversationId: convId });
+      const metrics = metricsReply.status === 200 ? JSON.parse(metricsReply.body) : null;
+      const prefs = readPreferences(env);
+      const markdown = buildHandoffMarkdown(insights, metrics, {
+        zh: prefs.locale === 'zh-CN',
+        title: metrics?.title ?? metrics?.rootTitle ?? null,
+      });
+      return jsonReply(200, { conversationId: convId, markdown });
     },
 
     getPreferences() {
@@ -433,6 +495,7 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
         if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
         if (url.pathname === '/api/history') return sendReply(service.getHistory(query));
         if (url.pathname === '/api/preferences') return sendReply(service.getPreferences());
+        if (url.pathname === '/api/handoff') return sendReply(service.getHandoff(query));
       }
 
       if (req.method === 'POST' && url.pathname === '/api/preferences') {

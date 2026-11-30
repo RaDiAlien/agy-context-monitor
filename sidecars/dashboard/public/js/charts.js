@@ -349,3 +349,81 @@ export function waffle(items, { cells = 100 } = {}) {
   }
   return grid;
 }
+
+// ------------------------------------------------------------------ context growth (sawtooth)
+
+/**
+ * Context size per model call with compaction drops, a capacity line and optional markers.
+ * points: [{ value, label, tip, mark: 'bust' | 'error' | null }]; `drops`: indexes where a
+ * compaction happened before the point; `capacity` draws a dashed limit line.
+ */
+export function growthChart(points, { width = 360, height = 140, fmt = String, capacity = null, drops = [] } = {}) {
+  const left = 38;
+  const right = 8;
+  const top = 8;
+  const bottom = 16;
+  const plotH = height - top - bottom;
+  const plotW = Math.max(40, width - left - right);
+  const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'chart growth-chart' });
+  if (!points.length) return root;
+  const maxV = Math.max(...points.map((p) => p.value), capacity || 0, 1);
+  const hi = niceMax(maxV * 1.04);
+  const yOf = (v) => top + plotH - (Math.max(0, v) / hi) * plotH;
+  const xOf = (i) => left + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+
+  const g = svg('g');
+  gridAndLabels(g, { ticks: [hi / 2, hi], y: (v) => (v / hi) * plotH, left, width: width - right, top, plotH, fmt, baseLabel: '0' });
+  root.appendChild(g);
+
+  for (const idx of drops) {
+    if (idx <= 0 || idx >= points.length) continue;
+    const x = (xOf(idx - 1) + xOf(idx)) / 2;
+    root.appendChild(svg('line', { x1: x, x2: x, y1: top, y2: top + plotH, class: 'drop-line' }));
+  }
+
+  // Area + line, broken into segments at compaction drops so the sawtooth reads clearly.
+  const dropSet = new Set(drops);
+  let seg = [];
+  const segments = [];
+  points.forEach((p, i) => {
+    if (dropSet.has(i) && seg.length) {
+      segments.push(seg);
+      seg = [];
+    }
+    seg.push([xOf(i), yOf(p.value)]);
+  });
+  if (seg.length) segments.push(seg);
+  for (const s of segments) {
+    if (s.length > 1) {
+      root.appendChild(svg('path', {
+        d: `M${s[0][0].toFixed(1)},${top + plotH} ${s.map(([x, y]) => `L${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} L${s[s.length - 1][0].toFixed(1)},${top + plotH} Z`,
+        class: 'growth-area',
+      }));
+    }
+    root.appendChild(svg('path', {
+      d: s.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' '),
+      class: 'growth-line',
+    }));
+  }
+
+  if (capacity && capacity > 0) {
+    const cy = yOf(capacity);
+    root.appendChild(svg('line', { x1: left, x2: width - right, y1: cy, y2: cy, class: 'cap-line' }));
+  }
+
+  const colW = plotW / Math.max(1, points.length);
+  points.forEach((p, i) => {
+    const x = xOf(i);
+    const y = yOf(p.value);
+    if (p.mark) root.appendChild(svg('circle', { cx: x, cy: y, r: 3, class: `growth-mark mark-${p.mark}` }));
+    const hit = svg('rect', { x: x - colW / 2, y: top, width: Math.max(3, colW), height: plotH, fill: 'transparent' });
+    if (p.tip) attachTip(hit, p.tip);
+    root.appendChild(hit);
+  });
+  const first = svg('text', { x: left, y: height - 2, class: 'axis-label' });
+  first.textContent = points[0].label ?? '';
+  const last = svg('text', { x: width - right, y: height - 2, 'text-anchor': 'end', class: 'axis-label' });
+  last.textContent = points[points.length - 1].label ?? '';
+  root.append(first, last);
+  return root;
+}
