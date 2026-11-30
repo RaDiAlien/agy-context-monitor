@@ -100,6 +100,10 @@ npm start
 
 ## Changelog
 
+### 1.3.2
+- Fix: bundle modular frontend (`public/js/*.js`) into a single classic IIFE `public/app.js` via zero-dependency `npm run build-ui` instead of `<script type="module">`, fixing blank/uninitialized rendering inside Antigravity's native sidecar iframe.
+- Fix: set default light CSS tokens on `:root`, support `oklch`/`lab` host theme polarity detection, and accept valid conversation IDs on `/_sidecar/get-conversation-metadata` when `ANTIGRAVITY_CONVERSATION_ID` is unset.
+
 ### 1.3.1
 - Feature: conversation titles now follow Antigravity's actual sidebar titles (including custom renames) via the official local `product.v1.ConversationService/ListConversations` API (loopback-only, in-memory 10s cache, never written to disk), falling back to transcript first-message excerpts when offline/standalone.
 - UI: show the active conversation title in the auto-follow selector, Overview hero, Sessions tab (with short ID + one-click "Show titles" button when off), subagent root labels, Usage session rankings, and Markdown export.

@@ -442,7 +442,8 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
 
       if (!standalone && req.method === 'POST' && url.pathname === '/_sidecar/get-conversation-metadata') {
         const parsed = await readJsonBody(req);
-        if (!isValidConversationId(parsed.conversationId) || parsed.conversationId !== env.ANTIGRAVITY_CONVERSATION_ID) {
+        if (!isValidConversationId(parsed.conversationId)
+            || (env.ANTIGRAVITY_CONVERSATION_ID && parsed.conversationId !== env.ANTIGRAVITY_CONVERSATION_ID)) {
           return sendReply(jsonReply(400, { error: 'invalid_conversation_id' }));
         }
         // The official preload only needs projectId. Do not expose titles or invoke agentapi.

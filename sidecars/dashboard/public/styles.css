@@ -29,7 +29,8 @@
   --p5: #ec4899; --p6: #14b8a6; --p7: #f97316; --p8: #64748b;
 }
 
-/* Light palette (own values; used directly when the theme is forced). */
+/* Light palette (default on :root so frame-0 renders cleanly even before JS runs). */
+:root,
 :root[data-theme="light"] {
   --bg: #f5f7fa;
   --bg-elev: #ffffff;
@@ -164,7 +165,8 @@ html[data-layout="full"] .app { padding: 0 1.5rem 2rem; }
 .conv-bar select {
   flex: 1; min-width: 0; height: 30px; padding: 0 0.55rem;
   border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--surface); text-overflow: ellipsis;
+  background: var(--surface);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mini-btn {
   height: 26px; padding: 0 0.6rem; white-space: nowrap;

@@ -11,6 +11,7 @@ import { clearTranscriptCaches, readConversationTranscript } from '../sidecars/d
 import { computeUsageRollup } from '../sidecars/dashboard/lib/usage-rollup.mjs';
 import { computeConversationMetrics } from '../sidecars/dashboard/lib/metrics.mjs';
 import { listPagePaths, startServer } from '../sidecars/dashboard/main.mjs';
+import { buildBundle } from '../scripts/build-ui.mjs';
 
 const iso = (sec) => new Date(Date.parse('2026-11-15T10:00:00Z') + sec * 1000).toISOString();
 const writeJsonl = (file, rows) => writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
@@ -154,6 +155,10 @@ test('static routes: /full and whitelisted modules are served; traversal and unk
     }
     const full = await fetch(`${base}/full`);
     assert.match(full.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+    const html = await full.text();
+    assert.equal(html.includes('<script src="/app.js"></script>'), true);
+    assert.equal(html.includes('type="module"'), false, 'sidecar iframe must use classic script, not CORS module');
+    assert.equal(await (await fetch(`${base}/app.js`, auth)).text(), buildBundle(), 'app.js bundle must be up to date');
     for (const p of ['/js/../main.mjs', '/js/%2e%2e%2fmain.mjs', '/js/missing.js', '/js/I18N.js', '/lib/models.mjs']) {
       const res = await fetch(base + p, auth);
       assert.notEqual(res.status, 200, p);
