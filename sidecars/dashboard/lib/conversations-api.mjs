@@ -62,6 +62,7 @@ async function fetchPages(addr, csrf, { timeoutMs, maxPages }) {
           'x-antigravity-csrf-token': csrf,
         },
         body: JSON.stringify(body),
+        redirect: 'error',
         signal: controller.signal,
       });
       if (!res.ok) break;

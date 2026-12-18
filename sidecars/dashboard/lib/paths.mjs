@@ -5,11 +5,15 @@ import { basename, dirname, join, resolve } from 'node:path';
 export const PLUGIN_ID = 'agy-context-monitor';
 export const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const KNOWN_SURFACE_DIRS = [
-  { dirName: 'antigravity', surface: 'desktop' },
-  { dirName: 'antigravity-ide', surface: 'ide' },
-  { dirName: 'antigravity-cli', surface: 'cli' },
-];
+export const VALID_SURFACES = Object.freeze(['desktop', 'ide', 'cli']);
+
+export const KNOWN_SURFACE_DIRS = Object.freeze([
+  Object.freeze({ dirName: 'antigravity', surface: 'desktop' }),
+  Object.freeze({ dirName: 'antigravity-ide', surface: 'ide' }),
+  Object.freeze({ dirName: 'antigravity-cli', surface: 'cli' }),
+]);
+
+const KNOWN_SURFACE_DIR_NAMES = new Set(KNOWN_SURFACE_DIRS.map((d) => d.dirName));
 
 /**
  * Validate whether a string is a UUID conversation identifier.
@@ -82,15 +86,22 @@ export function resolveAppDataDir(env = process.env) {
 
 /**
  * Discover all Antigravity product appData directories (`antigravity`, `antigravity-ide`, `antigravity-cli`).
- * When `ANTIGRAVITY_APP_DATA_DIR` is explicitly set (e.g. isolated unit tests), only that directory
- * is returned unless `ANTIGRAVITY_GEMINI_ROOT` is also set.
+ *
+ * Production hosts inject `ANTIGRAVITY_APP_DATA_DIR` pointing at one surface directory (e.g.
+ * `~/.gemini/antigravity`) without setting `ANTIGRAVITY_GEMINI_ROOT`, so sibling surface dirs
+ * under the same parent are discovered whenever the primary directory matches a known surface name.
+ * Isolated temp directories in unit tests (whose basename is arbitrary, e.g. `agy-test-xxx`) stay
+ * isolated unless `ANTIGRAVITY_GEMINI_ROOT` is explicitly provided.
  */
 export function resolveAllAppDataRoots(env = process.env) {
   const primary = resolveAppDataDir(env);
   const seen = new Set([primary]);
   const roots = [{ surface: resolveSurfaceFromPath(primary), appDataDir: primary }];
 
-  if (env.ANTIGRAVITY_APP_DATA_DIR && !env.ANTIGRAVITY_GEMINI_ROOT) {
+  const allowSiblings = Boolean(env.ANTIGRAVITY_GEMINI_ROOT)
+    || !env.ANTIGRAVITY_APP_DATA_DIR
+    || KNOWN_SURFACE_DIR_NAMES.has(basename(primary));
+  if (!allowSiblings) {
     return roots;
   }
 
@@ -108,6 +119,55 @@ export function resolveAllAppDataRoots(env = process.env) {
   }
 
   return roots;
+}
+
+/**
+ * Inspect discovery status across all three Antigravity surfaces (`desktop`, `ide`, `cli`).
+ */
+export function inspectAppDataRoots(env = process.env) {
+  const primary = resolveAppDataDir(env);
+  const primarySurface = resolveSurfaceFromPath(primary);
+  const allowSiblings = Boolean(env.ANTIGRAVITY_GEMINI_ROOT)
+    || !env.ANTIGRAVITY_APP_DATA_DIR
+    || KNOWN_SURFACE_DIR_NAMES.has(basename(primary));
+  const geminiRoot = env.ANTIGRAVITY_GEMINI_ROOT
+    ? resolve(env.ANTIGRAVITY_GEMINI_ROOT)
+    : dirname(primary);
+
+  return KNOWN_SURFACE_DIRS.map(({ dirName, surface }) => {
+    if (surface === primarySurface) {
+      const brainExists = existsSync(join(primary, 'brain'));
+      return { surface, dirName: basename(primary), appDataDir: primary, detected: brainExists, isPrimary: true };
+    }
+    if (!allowSiblings) {
+      return { surface, dirName, appDataDir: null, detected: false, isPrimary: false };
+    }
+    const candidate = join(geminiRoot, dirName);
+    const brainExists = existsSync(join(candidate, 'brain'));
+    return { surface, dirName, appDataDir: brainExists ? candidate : null, detected: brainExists, isPrimary: false };
+  });
+}
+
+/**
+ * Derive `<appDataDir>` from a canonical transcript path
+ * (`<appDataDir>/brain/<conversationId>/.system_generated/logs/transcript.jsonl`).
+ */
+export function deriveAppDataDirFromTranscriptPath(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) return null;
+  const resolved = resolve(filePath.trim());
+  const logsDir = dirname(resolved);
+  const sysDir = dirname(logsDir);
+  const convDir = dirname(sysDir);
+  const brainDir = dirname(convDir);
+  if (
+    basename(logsDir) === 'logs' &&
+    basename(sysDir) === '.system_generated' &&
+    GUID_RE.test(basename(convDir)) &&
+    basename(brainDir) === 'brain'
+  ) {
+    return dirname(brainDir);
+  }
+  return null;
 }
 
 /**
@@ -166,6 +226,10 @@ export function resolvePreferencesPath(env = process.env) {
 
 export function resolveUsageCachePath(env = process.env) {
   return join(resolvePluginDataDir(env), 'usage-cache.json');
+}
+
+export function resolveCalibrationPath(env = process.env) {
+  return join(resolvePluginDataDir(env), 'calibration.json');
 }
 
 /**

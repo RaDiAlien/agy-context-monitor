@@ -1,6 +1,6 @@
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
 import { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } from './i18n.js';
-import { $, configureNumbers, el, formatRelative, mount, AGENT_MODEL_LABEL } from './format.js';
+import { $, configureNumbers, displayModel, el, formatRelative, mount, AGENT_MODEL_LABEL } from './format.js';
 import { hideTip } from './charts.js';
 import { renderOverview, tickOverview } from './view-overview.js';
 import { renderCalls } from './view-calls.js';
@@ -24,17 +24,20 @@ const state = {
   prefs: null,
   metrics: null,
   conversations: [],
+  sources: [],
   history: null,
   historyRange: 30,
   historyOffset: 0,
   historyLoadedAt: 0,
+  health: null,
+  healthLoadedAt: 0,
   workspaceUris: [],
   rendered: { overview: '', calls: '', sessions: '', usage: '', settings: '' },
   view: {
-    overview: { compView: 'bar' },
+    overview: { compView: 'bar', trend: 'speed', expandedStep: null, showDetails: false },
     calls: { filter: 'all', sortKey: 'stepIndex', sortDir: 'desc', limit: 120, search: '', subView: 'list', toolSort: 'calls' },
     sessions: { kind: 'user', sort: 'recent', limit: 60 },
-    usage: { rank: 'model', includeCache: false, stack: 'type' },
+    usage: { rank: 'model', includeCache: false, stack: 'type', perfSort: 'tps' },
   },
   pollTimer: null,
   tick: 0,
@@ -58,6 +61,19 @@ async function getJson(url) {
   try {
     const res = await apiFetch(url);
     return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postJson(url, body) {
+  try {
+    const res = await apiFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return (res.ok || res.status === 409) ? await res.json() : null;
   } catch {
     return null;
   }
@@ -129,6 +145,8 @@ function syncHostFonts() {
 function applyAppearance() {
   const root = document.documentElement;
   const prefs = state.prefs || {};
+  const uiStyle = prefs.uiStyle === 'classic' ? 'classic' : 'paper';
+  root.dataset.uiStyle = uiStyle;
   const theme = prefs.theme ?? 'auto';
   root.dataset.themeMode = theme;
   if (theme === 'auto') {
@@ -142,6 +160,14 @@ function applyAppearance() {
   root.dataset.fontFamily = prefs.fontFamily ?? 'auto';
   configureNumbers(prefs);
   root.dataset.layout = isFull ? 'full' : 'pane';
+  const privacyOn = prefs.privacyMode === true;
+  root.dataset.privacy = privacyOn ? 'on' : 'off';
+  const privBtn = $('btn-privacy');
+  if (privBtn) {
+    privBtn.classList.toggle('active', privacyOn);
+    privBtn.setAttribute('aria-pressed', String(privacyOn));
+    privBtn.title = t(privacyOn ? 'privacyModeOn' : 'privacyModeOff');
+  }
 }
 
 new MutationObserver(() => { syncHostPolarity(); syncHostFonts(); }).observe(document.documentElement, {
@@ -158,6 +184,7 @@ const actions = {
   selectConversation(convId, { switchTo = 'overview' } = {}) {
     state.selectedConvId = convId || AUTO_FOLLOW_VAL;
     state.userPinnedConv = state.selectedConvId !== AUTO_FOLLOW_VAL;
+    state.view.overview.expandedStep = null;
     syncConvSelect();
     if (switchTo) switchTab(switchTo);
     refreshMetrics();
@@ -181,6 +208,9 @@ const actions = {
       const prefs = await res.json();
       const localeChanged = prefs.locale !== getLocale();
       const titlesChanged = state.prefs && prefs.showConversationTitles !== state.prefs.showConversationTitles;
+      const privacyChanged = state.prefs && prefs.privacyMode !== state.prefs.privacyMode;
+      const budgetChanged = Boolean(patch.dailyBudget);
+      const surfacesChanged = Boolean(patch.enabledSurfaces);
       state.prefs = prefs;
       if (localeChanged) {
         setLocale(prefs.locale);
@@ -193,11 +223,14 @@ const actions = {
         state.historyOffset = 0;
         await refreshHistory(true);
       }
-      if ('keepLedger' in patch && state.activeTab === 'usage') await refreshHistory(true);
+      if (('keepLedger' in patch || surfacesChanged || privacyChanged || budgetChanged) && (state.activeTab === 'usage' || state.history)) {
+        await refreshHistory(true);
+      }
       syncConvSelect();
-      if (localeChanged || titlesChanged) await refreshConversations();
+      if (localeChanged || titlesChanged || surfacesChanged || privacyChanged) await refreshConversations();
       if (titlesChanged && state.activeTab === 'usage') await refreshHistory(true);
       await refreshMetrics();
+      if (state.activeTab === 'settings' || surfacesChanged) await refreshHealth(true);
       rerender(true);
     } catch {
       // Non-fatal; the next poll restores the current view.
@@ -207,38 +240,49 @@ const actions = {
     Object.assign(state.view[viewName], patch);
     rerender(true);
   },
+  showCalls(filter = 'all') {
+    Object.assign(state.view.calls, { subView: 'list', filter, search: '', limit: 120 });
+    switchTab('calls');
+    window.scrollTo(0, 0);
+  },
   goToStep(stepIndex) {
     Object.assign(state.view.calls, { subView: 'list', filter: 'all', search: `#${stepIndex}`, limit: 120 });
     switchTab('calls');
+    window.scrollTo(0, 0);
   },
   openHandoff() {
-    openHandoff({ state, getJson });
+    openHandoff({ state, getJson, postJson });
   },
   setHistoryOffset(offset) {
     state.historyOffset = Math.max(0, Math.min(520, Math.trunc(offset) || 0));
     refreshHistory(true);
     rerender(true);
   },
+  refreshHealth: () => refreshHealth(true),
   rerender: () => rerender(true),
 };
 
 // ------------------------------------------------------------------ conversation picker
+
+function showSessionTitles() {
+  return state.prefs?.showConversationTitles && !state.prefs?.privacyMode;
+}
 
 function conversationLabel(conv) {
   const isHost = conv.conversationId === state.hostConvId;
   const shortId = conv.conversationId.slice(0, 8);
   const when = formatRelative(conv.updatedAtMs);
   if (conv.kind === 'agent') {
-    const root = conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
+    const root = showSessionTitles() && conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
     return `${t('agentPrefix')} · ${root}${when ? ` · ${when}` : ''}`;
   }
-  const title = conv.title || shortId;
+  const title = (showSessionTitles() && conv.title) || shortId;
   return `${isHost ? '• ' : ''}${title}${when ? ` · ${when}` : ''}`;
 }
 
 function autoFollowLabel() {
   const m = state.metrics;
-  const activeTitle = m?.title || m?.rootTitle;
+  const activeTitle = showSessionTitles() && (m?.title || m?.rootTitle);
   return activeTitle ? fmt('autoFollowWithTitle', { title: activeTitle }) : t('autoFollow');
 }
 
@@ -275,15 +319,34 @@ function syncAutoFollowOption() {
 
 function syncConvButtons() {
   const data = state.metrics;
+  const agent = data?.conversationKind === 'agent';
+  const model = data?.model;
+  const title = agent ? data.rootTitle : data?.title;
+  const showTitle = showSessionTitles();
+  const caption = (showTitle && title) || data?.conversationId?.slice(0, 8) || t('autoFollow');
+  $('conv-caption').textContent = agent ? `${t('agentPrefix')} · ${caption}` : caption;
+  $('conv-select').title = [caption, showTitle && data?.workspace ? fmt('workspaceTip', { ws: data.workspace }) : ''].filter(Boolean).join('\n');
+  const name = agent && !model?.detected ? t('agentModel') : displayModel(model?.name);
+  $('conv-model').textContent = name.replace(/\s+\((XHigh|High|Medium|Low|Minimal|Max|Thinking|Default)\)$/i, ' · $1')
+    + (model?.inferredFromRecent ? t('inferredSuffix') : '');
+  $('conv-model').title = model?.inferredFromRecent ? t('inferredTip') : name;
+  $('conv-model').parentElement.classList.toggle('hidden', !data?.conversationId);
+  const handoff = $('btn-handoff');
+  handoff.classList.toggle('hidden', state.activeTab !== 'overview' || !data?.conversationId || agent);
+  const urgent = ['elevated', 'high', 'overflow'].includes(data?.context?.pressure);
+  handoff.title = urgent ? fmt('handoffUrgent', { pct: Math.round(data.context.usedPercent) }) : t('handoffDesc');
   const followVisible = Boolean(state.hostConvId && state.selectedConvId && state.selectedConvId !== state.hostConvId);
   $('btn-follow-active').classList.toggle('hidden', !followVisible);
   const canJump = Boolean(actions.canOpenConversation() && data?.conversationId && data.conversationId !== state.hostConvId);
   $('btn-jump-conv').classList.toggle('hidden', !canJump);
   const running = data?.sessionTotals?.activeStepStatus && /RUNNING|PENDING|GENERATING/i.test(data.sessionTotals.activeStepStatus);
   const fresh = data?.updatedAtMs && Date.now() - data.updatedAtMs < 15_000;
-  const dot = $('live-dot');
-  dot.className = `live-dot${running || fresh ? ' live' : ''}`;
-  dot.title = running || fresh ? t('liveActive') : t('liveIdle');
+  const liveCls = `live-dot${running || fresh ? ' live' : ''}`;
+  const liveTitle = running || fresh ? t('liveActive') : t('liveIdle');
+  for (const dot of document.querySelectorAll('.live-dot')) {
+    dot.className = `${liveCls}${dot.classList.contains('ic-classic') ? ' ic-classic' : ''}`;
+    dot.title = liveTitle;
+  }
 }
 
 // ------------------------------------------------------------------ data refresh
@@ -292,6 +355,7 @@ async function refreshConversations(force = false) {
   const data = await getJson(force ? '/api/conversations?refresh=1' : '/api/conversations');
   if (!data) return;
   state.conversations = data.conversations || [];
+  if (Array.isArray(data.sources)) state.sources = data.sources;
   syncConvSelect();
   if (state.activeTab === 'sessions') rerender();
 }
@@ -320,12 +384,12 @@ async function refreshMetrics(force = false) {
       syncConvSelect();
     }
     if (first) {
+      syncConvSelect();
       state.historyRange = data.preferences.historyRange || 30;
       applyAppearance();
     }
   }
   if ((data.title ?? null) !== prevTitle) syncAutoFollowOption();
-  syncConvButtons();
   rerender();
 }
 
@@ -339,6 +403,17 @@ async function refreshHistory(force = false) {
   if (data.range && ((data.range.offset || 0) !== (state.historyOffset || 0) || data.range.days !== state.historyRange)) return;
   state.history = data;
   state.historyLoadedAt = Date.now();
+  if (Array.isArray(data.sources)) state.sources = data.sources;
+  rerender();
+}
+
+async function refreshHealth(force = false) {
+  if (!force && state.health && Date.now() - state.healthLoadedAt < 15_000) return;
+  const data = await getJson('/api/health');
+  if (!data) return;
+  state.health = data;
+  state.healthLoadedAt = Date.now();
+  if (Array.isArray(data.sources)) state.sources = data.sources;
   rerender();
 }
 
@@ -350,19 +425,20 @@ function viewKey(tab) {
   switch (tab) {
     case 'overview':
     case 'calls':
-      return `${common}|${m?.conversationId}|${m?.title || ''}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}`;
+      return `${common}|${m?.conversationId}|${m?.title || ''}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}|${m?.insights?.errorCount}|${m?.steps?.at(-1)?.toolErrors}|${m?.sessionTotals?.activeStepStatus}`;
     case 'sessions':
       return `${common}|${state.conversations.length}|${state.conversations.slice(0, 10).map((c) => `${c.conversationId}:${c.title || ''}:${c.updatedAtMs}`).join(',')}|${state.hostConvId}`;
     case 'usage':
       return `${common}|${state.historyLoadedAt}|${state.historyOffset}`;
     case 'settings':
-      return `${common}|${m?.model?.key}|${m?.model?.capacityTokens}`;
+      return `${common}|${m?.model?.key}|${m?.model?.capacityTokens}|${state.healthLoadedAt}`;
     default:
       return common;
   }
 }
 
 function rerender(force = false, { preserveScroll = true } = {}) {
+  syncConvButtons();
   const tab = state.activeTab;
   const panel = $(`panel-${tab}`);
   if (!panel) return;
@@ -434,6 +510,7 @@ function switchTab(tabId) {
   const changed = state.activeTab !== tabId;
   if (tabId !== 'settings') state.previousTab = tabId;
   state.activeTab = tabId;
+  document.documentElement.dataset.tab = tabId;
   for (const btn of document.querySelectorAll('.tab')) {
     const active = btn.dataset.tab === tabId;
     btn.classList.toggle('active', active);
@@ -445,6 +522,7 @@ function switchTab(tabId) {
   $('btn-settings').classList.toggle('active', tabId === 'settings');
   if (tabId === 'usage') refreshHistory();
   if (tabId === 'sessions') refreshConversations();
+  if (tabId === 'settings') refreshHealth();
   rerender(true, { preserveScroll: !changed });
 }
 
@@ -495,12 +573,19 @@ $('btn-follow-active').addEventListener('click', () => {
   actions.selectConversation(state.hostConvId, { switchTo: null });
 });
 $('btn-jump-conv').addEventListener('click', () => actions.openConversation(state.metrics?.conversationId));
+$('btn-privacy').addEventListener('click', () => actions.updatePreference({ privacyMode: !(state.prefs?.privacyMode === true) }));
 $('btn-settings').addEventListener('click', () => switchTab(state.activeTab === 'settings' ? state.previousTab : 'settings'));
+$('btn-handoff').addEventListener('click', () => actions.openHandoff());
 $('btn-export').addEventListener('click', () => openExport({ state, getJson, onHandoff: () => actions.openHandoff() }));
 $('btn-refresh').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.classList.add('spin');
-  await Promise.all([refreshConversations(true), refreshMetrics(true), state.activeTab === 'usage' ? refreshHistory(true) : null]);
+  await Promise.all([
+    refreshConversations(true),
+    refreshMetrics(true),
+    state.activeTab === 'usage' ? refreshHistory(true) : null,
+    state.activeTab === 'settings' ? refreshHealth(true) : null,
+  ]);
   rerender(true);
   setTimeout(() => btn.classList.remove('spin'), 400);
 });
@@ -546,6 +631,7 @@ async function initWorkspaces() {
 // ------------------------------------------------------------------ boot
 
 try {
+  document.documentElement.dataset.tab = state.activeTab;
   applyAppearance();
   applyStaticTexts();
   if (isZh()) document.documentElement.lang = 'zh-CN';

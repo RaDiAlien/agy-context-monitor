@@ -18,7 +18,10 @@ node "<SKILL_DIR>/scripts/query.mjs" --conversation "<CONVERSATION_ID>"
 # Include 30-day UTC+8 usage, cost & cache savings across models, workspaces, and surfaces (Desktop / IDE / CLI):
 node "<SKILL_DIR>/scripts/query.mjs" --conversation "<CONVERSATION_ID>" --history
 
-# Inspect more step-by-step latency & cache rows (up to 80):
+# Query another range window (1 = Today hourly, 7, 14, 30, 90 days) or include data health diagnostics:
+node "<SKILL_DIR>/scripts/query.mjs" --conversation "<CONVERSATION_ID>" --history --range 7 --health
+
+# Inspect more step-by-step latency & cache rows (0..80; 0 omits recentSteps):
 node "<SKILL_DIR>/scripts/query.mjs" --conversation "<CONVERSATION_ID>" --steps 25
 ```
 

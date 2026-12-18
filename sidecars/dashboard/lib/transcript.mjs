@@ -2,14 +2,16 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } fro
 import { cleanModelName, extractModelTransition, isInternalWorkerModel, prettifyModelId } from './models.mjs';
 import { GUID_RE, sanitizeWorkspaceName } from './paths.mjs';
 
-const MAX_CACHE_ENTRIES = 128;
+const MAX_TRANSCRIPT_CACHE_ENTRIES = 128;
+const MAX_TIMINGS_CACHE_ENTRIES = 1024;
+const MAX_HEADER_CACHE_ENTRIES = 2048;
 const transcriptCache = new Map();
 const timingsCache = new Map();
 
-function setBoundedCache(cache, key, value) {
+function setBoundedCache(cache, key, value, limit = MAX_TRANSCRIPT_CACHE_ENTRIES) {
   if (cache.has(key)) {
     cache.delete(key);
-  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+  } else if (cache.size >= limit) {
     const oldestKey = cache.keys().next().value;
     cache.delete(oldestKey);
   }
@@ -104,18 +106,21 @@ export function buildConversationTitle(content) {
  * Read only the head of a transcript to derive `{ kind, title, parentId }` for the conversation picker.
  * The title lives in process memory only; it is never written to the usage cache or any file.
  */
-export function readConversationHeader(filePath) {
+export function readConversationHeader(filePath, knownStats = null) {
   const empty = { kind: 'user', title: null, parentId: null };
-  if (!filePath || !existsSync(filePath)) return empty;
+  if (!filePath) return empty;
 
-  let stats;
-  try {
-    stats = statSync(filePath);
-  } catch {
-    return empty;
+  let stats = knownStats;
+  if (!stats) {
+    if (!existsSync(filePath)) return empty;
+    try {
+      stats = statSync(filePath);
+    } catch {
+      return empty;
+    }
   }
   const cached = headerCache.get(filePath);
-  if (cached && (cached.complete || cached.size === stats.size)) {
+  if (cached && cached.ino === stats.ino && (cached.complete || cached.size === stats.size)) {
     return cached.header;
   }
 
@@ -169,7 +174,7 @@ export function readConversationHeader(filePath) {
   if (stats.size > HEADER_READ_BYTES) complete = true;
   header.kind = header.kind ?? 'user';
 
-  setBoundedCache(headerCache, filePath, { size: stats.size, complete, header });
+  setBoundedCache(headerCache, filePath, { ino: stats.ino, size: stats.size, complete, header }, MAX_HEADER_CACHE_ENTRIES);
   return header;
 }
 
@@ -438,7 +443,9 @@ export function readHookTimings(filePath) {
       size: 0,
       workspace: null,
       surface: null,
+      firstEventTs: null,
       alertedCycles: [],
+      alertedTiersByCycle: {},
       events: [],
       windows: [],
     };
@@ -455,20 +462,29 @@ export function readHookTimings(filePath) {
   const events = [];
   let workspace = null;
   let surface = null;
+  let firstEventTs = null;
   const alertedSet = new Set();
+  const alertedTiersMap = new Map();
 
   for (const line of lines) {
     if (!line || !line.trim()) continue;
     try {
       const obj = JSON.parse(line);
       if (obj && typeof obj === 'object' && Number.isFinite(obj.ts) && typeof obj.event === 'string') {
+        if (firstEventTs === null || obj.ts < firstEventTs) firstEventTs = obj.ts;
         const ws = sanitizeWorkspaceName(obj.ws);
         if (ws) workspace = ws;
         if (typeof obj.surface === 'string' && VALID_SURFACES.has(obj.surface)) {
           surface = obj.surface;
         }
         if (obj.event === 'alert' && Number.isFinite(obj.cycle)) {
-          alertedSet.add(Math.trunc(obj.cycle));
+          const cyc = Math.trunc(obj.cycle);
+          alertedSet.add(cyc);
+          // Legacy alert records without `tier` represent the historical 85% threshold.
+          const tier = Number.isFinite(obj.tier) ? Math.trunc(obj.tier) : 85;
+          const prev = alertedTiersMap.get(cyc) || new Set();
+          prev.add(tier);
+          alertedTiersMap.set(cyc, prev);
         }
         events.push({
           ts: obj.ts,
@@ -488,17 +504,23 @@ export function readHookTimings(filePath) {
   }
 
   const windows = pairHookEvents(events);
+  const alertedTiersByCycle = {};
+  for (const [cyc, tierSet] of alertedTiersMap.entries()) {
+    alertedTiersByCycle[cyc] = [...tierSet].sort((a, b) => a - b);
+  }
   const parsed = {
     exists: true,
     mtimeMs: stats.mtimeMs,
     size: stats.size,
     workspace,
     surface,
+    firstEventTs,
     alertedCycles: [...alertedSet].sort((a, b) => a - b),
+    alertedTiersByCycle,
     events,
     windows,
   };
-  setBoundedCache(timingsCache, filePath, { mtimeMs: stats.mtimeMs, size: stats.size, parsed });
+  setBoundedCache(timingsCache, filePath, { mtimeMs: stats.mtimeMs, size: stats.size, parsed }, MAX_TIMINGS_CACHE_ENTRIES);
   return parsed;
 }
 

@@ -1,6 +1,6 @@
 // Usage tab: range selector, KPIs, stacked daily/hourly chart (linear/log), heatmap, rankings.
 import { t, fmt, isZh } from './i18n.js';
-import { displayModel, el, formatAxisTokens, formatTokens, formatUsd, mount, paletteColor, shortModel } from './format.js';
+import { displayModel, el, formatAxisTokens, formatDuration, formatTokens, formatUsd, mount, paletteColor, shortModel } from './format.js';
 import { attachTip, heatmap, mdIcon, stackedBars } from './charts.js';
 
 const RANGES = [1, 7, 14, 30, 90];
@@ -222,6 +222,99 @@ function rankRows(range, rank, ctx) {
     }));
 }
 
+const PERF_SORTS = {
+  tps: (a, b) => (b.weightedTps ?? -1) - (a.weightedTps ?? -1),
+  p50: (a, b) => (a.medianLatencySec ?? 9999) - (b.medianLatencySec ?? 9999),
+  p95: (a, b) => (a.p95LatencySec ?? 9999) - (b.p95LatencySec ?? 9999),
+  cache: (a, b) => (b.cacheHitRate ?? -1) - (a.cacheHitRate ?? -1),
+  calls: (a, b) => (b.measuredSteps ?? 0) - (a.measuredSteps ?? 0),
+};
+
+function renderDailyBudget(budget) {
+  if (!budget?.enabled) return null;
+  const fmtVal = (v) => (budget.metric === 'freshTokens' ? formatTokens(v) : formatUsd(v));
+  const statusLabels = t('budgetStatus');
+  const clamped = Math.max(0, Math.min(100, budget.percent || 0));
+  const remText = budget.percent >= 100
+    ? fmt('budgetOver', { v: fmtVal(Math.max(0, (budget.used || 0) - (budget.limit || 0))) })
+    : fmt('budgetRemaining', { v: fmtVal(budget.remaining || 0) });
+  return el(`section.card.budget-card.budget-${budget.status || 'ok'}`,
+    el('header.card-head',
+      el('h3.card-title', mdIcon('budget', 15), t('budgetTodayTitle')),
+      el('div.head-actions',
+        el(`span.health-badge.health-${budget.status === 'exceeded' ? 'warning' : (budget.status === 'warning' ? 'attention' : 'healthy')}`,
+          statusLabels[budget.status] || budget.status),
+        el('span.num.small.muted', `${fmtVal(budget.used)} / ${fmtVal(budget.limit)} · ${remText}`))),
+    el('div.budget-track',
+      el('span.budget-fill', { style: { width: `${clamped}%` } }),
+      budget.warnPercent && budget.warnPercent < 100
+        ? el('span.budget-mark', { style: { left: `${budget.warnPercent}%` } })
+        : null),
+  );
+}
+
+function renderModelPerf(range, ctx) {
+  const perf = (range.modelPerf || []).filter((m) => m.measuredSteps > 0);
+  const title = el('h3.card-title.has-tip', t('modelPerfTitle'));
+  attachTip(title, t('modelPerfHint'));
+  if (!perf.length) {
+    return el('section.card',
+      el('header.card-head', title),
+      el('div.empty.empty-sm', t('noModelPerf')));
+  }
+  const sortKey = PERF_SORTS[ctx.state.view.usage.perfSort] ? ctx.state.view.usage.perfSort : 'tps';
+  const sorted = [...perf].sort(PERF_SORTS[sortKey]);
+  const maxTps = Math.max(...perf.map((m) => m.weightedTps || 0), 1);
+  const cols = t('perfCol');
+  const th = (key, label, num = true) => el(`th${num ? '.num' : ''}${sortKey === key ? '.sorted' : ''}`, {
+    scope: 'col',
+    tabindex: key ? 0 : null,
+    onclick: key ? () => ctx.actions.setView('usage', { perfSort: key }) : null,
+  }, label, sortKey === key ? el('span.sort-arrow', key === 'p50' || key === 'p95' ? '▲' : '▼') : null);
+
+  const rows = sorted.map((m, i) => {
+    const color = paletteColor(m.model, i);
+    const row = el('tr',
+      el('td.perf-model-cell',
+        el('span.perf-model-name', el('i.swatch', { style: { background: color } }), shortModel(m.model))),
+      el('td.num',
+        el('span.result-cell',
+          el('span.result-bar', el('span', { style: { width: `${((m.weightedTps || 0) / maxTps) * 100}%`, background: color } })),
+          m.weightedTps !== null ? m.weightedTps.toFixed(1) : '--')),
+      el('td.num', m.medianLatencySec !== null ? formatDuration(m.medianLatencySec) : '--'),
+      el('td.num.col-time', m.p95LatencySec !== null ? formatDuration(m.p95LatencySec) : '--'),
+      el('td.num', `${m.cacheHitRate}%`),
+      el('td.num.col-cost.muted', String(m.measuredSteps)),
+    );
+    attachTip(row, fmt('perfRowTip', {
+      model: displayModel(m.model),
+      tps: m.weightedTps !== null ? m.weightedTps.toFixed(1) : '--',
+      measured: m.measuredSteps,
+      total: m.totalSteps,
+      p50: m.medianLatencySec !== null ? formatDuration(m.medianLatencySec) : '--',
+      p95: m.p95LatencySec !== null ? formatDuration(m.p95LatencySec) : '--',
+      avgOut: m.avgOutputTokens !== null ? formatTokens(m.avgOutputTokens) : '--',
+      cache: m.cacheHitRate,
+    }));
+    return row;
+  });
+
+  return el('section.card.card-flush',
+    el('header.card-head', title, el('span.badge.num', String(perf.length))),
+    el('div.table-wrap',
+      el('table.data-table.perf-table',
+        el('thead', el('tr',
+          th('', cols.model, false),
+          th('tps', cols.tps),
+          th('p50', cols.p50),
+          th('p95', cols.p95),
+          th('cache', cols.cache),
+          th('calls', cols.calls),
+        )),
+        el('tbody', rows))),
+  );
+}
+
 export function renderUsage(container, history, ctx) {
   const view = ctx.state.view.usage;
   const currentRange = ctx.state.historyRange;
@@ -264,14 +357,36 @@ export function renderUsage(container, history, ctx) {
     t('usageHint'),
   ].filter(Boolean).join('\n'));
 
+  const sources = Array.isArray(history.sources) ? history.sources : [];
+  const relevantSources = sources.filter((s) => s.detected || s.enabled === false);
+  const showSourceChips = relevantSources.length > 1 || relevantSources.some((s) => !s.enabled);
+  const shortNames = t('surfaceShort');
+  const sourceChips = showSourceChips
+    ? el('div.source-chips',
+      ...relevantSources.map((s) => {
+        const name = shortNames[s.surface] || s.surface.toUpperCase();
+        const status = !s.detected
+          ? t('sourceNotFound')
+          : (s.enabled ? fmt('sourceDetected', { n: s.totalConversations }) : fmt('sourceExcluded', { n: s.excludedConversations || s.totalConversations }));
+        const btn = el(`button.filter-chip.filter-chip-sm${s.enabled ? '.active' : ''}`, {
+          type: 'button',
+          onclick: () => ctx.actions.updatePreference({ enabledSurfaces: { [s.surface]: !s.enabled } }),
+        }, name, el('span.count', String(s.totalConversations || 0)));
+        attachTip(btn, fmt('sourceChipTip', { name, status }));
+        return btn;
+      }))
+    : null;
+
   mount(container,
     rangeControl,
     el('div.usage-subbar',
       renderPager(range, ctx),
+      sourceChips,
       summaryNode),
+    renderDailyBudget(history.dailyBudget),
     kpis,
     el('div.usage-grid',
-      el('div.col-main', renderChart(range, ctx), renderHeatmap(history.heatmap, ctx)),
+      el('div.col-main', renderChart(range, ctx), renderModelPerf(range, ctx), renderHeatmap(history.heatmap, ctx)),
       el('div.col-side', rankCard),
     ),
   );

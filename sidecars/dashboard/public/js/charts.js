@@ -39,12 +39,49 @@ const MD_PATHS = {
   chevronRight: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
   star: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
   subagent: 'M19 15l-6 6-1.42-1.42L15.17 16H4V4h2v10h9.17l-3.59-3.58L13 9l6 6z',
+  shield: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
+  check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  refresh: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+  eyeOff: 'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z',
+  speed: 'M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z',
+  budget: 'M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z',
 };
 
 export function mdIcon(name, size = 14) {
   const d = MD_PATHS[name];
   if (!d) return null;
   return svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'currentColor', class: 'md-icon', 'aria-hidden': 'true' }, svg('path', { d }));
+}
+
+// Thin-stroke Linear / macOS icon paths for the Paper Gauge style.
+const STROKE_PATHS = {
+  edit: 'm4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM14 6l4 4',
+  file: 'M13 3H5v18h14V9ZM13 3v6h6M8 13h8M8 17h5',
+  terminal: 'M4 5l7 7-7 7M13 19h7',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  spark: 'M12 3l2.1 5.6L20 11l-5.9 2.4L12 19l-2.1-5.6L4 11l5.9-2.4Z',
+  error: 'M12 9v4M12 16.5h.01M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z',
+  tool: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z',
+  down: 'm6 9 6 6 6-6',
+  right: 'm9 6 6 6-6 6',
+};
+
+export function strokeIcon(name, size = 15, cls = 'ic') {
+  const d = STROKE_PATHS[name];
+  if (!d) return null;
+  return svg('svg', {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.75,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    class: cls,
+    'aria-hidden': 'true',
+  }, svg('path', { d }));
 }
 
 // ------------------------------------------------------------------ tooltip
@@ -91,10 +128,8 @@ export function hideTip() {
   tipNode?.classList.remove('show');
 }
 
-// ------------------------------------------------------------------ ring gauge
-
 /**
- * Donut gauge. `percent` may exceed 100 (overflow is drawn as a full ring in the crit color).
+ * Classic v1.7.1 donut gauge. `percent` may exceed 100 (overflow draws a full ring in crit color).
  */
 export function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8, center = '', sub = '' }) {
   const r = (size - stroke) / 2;
@@ -103,7 +138,6 @@ export function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8
   const color = { healthy: 'var(--ok)', elevated: 'var(--warn)', high: 'var(--crit)', overflow: 'var(--crit)' }[pressure] || 'var(--accent)';
   const node = svg('svg', { width: size, height: size, viewBox: `0 0 ${size} ${size}`, class: 'ring', role: 'img' },
     svg('circle', { cx: size / 2, cy: size / 2, r, fill: 'none', stroke: 'var(--track)', 'stroke-width': stroke }),
-    // 65% / 80% threshold markers on the track underneath the arc (no notches cut out of the arc)
     ...[65, 80].map((p) => {
       const a = (p / 100) * 2 * Math.PI - Math.PI / 2;
       const r1 = r - stroke / 2;
@@ -136,6 +170,127 @@ export function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8
     node.appendChild(subText);
   }
   return node;
+}
+
+// The pointer follows the exact fill. Only the arc is clamped for over-capacity calls.
+export function capacityDial(percent) {
+  const fraction = Math.min(100, Math.max(0, percent)) / 100;
+  const point = (position, radius) => {
+    const angle = (139 + position * 262) * Math.PI / 180;
+    return [85 + radius * Math.cos(angle), 80 + radius * Math.sin(angle)];
+  };
+  const count = 61;
+  const ticks = Array.from({ length: count }, (_, index) => {
+    const pos = index / (count - 1);
+    const on = index < Math.round(fraction * count);
+    const [x1, y1] = point(pos, 59);
+    const [x2, y2] = point(pos, 74);
+    return svg('line', {
+      x1, x2, y1, y2, stroke: on ? 'var(--dial-ink)' : 'var(--dial-track)',
+      opacity: on ? 0.62 + 0.38 * pos / fraction : 1,
+    });
+  });
+  const pointer = [point(fraction, 54), point(fraction - 0.019, 47), point(fraction + 0.019, 47)];
+  return svg('svg', { viewBox: '0 0 170 136', 'aria-hidden': 'true' },
+    svg('g', { 'stroke-linecap': 'round', 'stroke-width': 3.5 }, ticks),
+    svg('polygon', { points: pointer.join(' '), fill: 'var(--dial-pointer, var(--dial-ink))' }));
+}
+
+let sparkUid = 0;
+
+/**
+ * Clean borderless area sparkline for Paper Gauge mode: vertical gradient fill, dashed guides,
+ * single glowing terminal dot, and interactive column hover hits with floating tooltips.
+ */
+export function sparkChart(points, { color = 'var(--dial)', height = 84, endLabel = null } = {}) {
+  const wrap = el('div.spark-wrap');
+  if (!points?.length) return wrap;
+  const w = 360;
+  const h = 84;
+  const padL = 2;
+  const padR = 7;
+  const padT = 8;
+  const padB = 4;
+  const plotH = h - padT - padB;
+  const vals = points.map((p) => p.value);
+  const maxV = Math.max(...vals);
+  const minV = Math.min(...vals);
+  const span = maxV - minV;
+  const lo = span > 0 ? Math.max(0, minV - span * 0.18) : Math.max(0, minV * 0.8);
+  const hi = span > 0 ? maxV + span * 0.1 : Math.max(1, maxV * 1.15);
+  const xOf = (i) => (points.length === 1 ? w - padR : padL + ((w - padL - padR) * i) / (points.length - 1));
+  const yOf = (v) => padT + plotH - ((v - lo) / Math.max(1e-6, hi - lo)) * plotH;
+
+  const coords = points.map((p, i) => [xOf(i), yOf(p.value)]);
+  const lineD = coords.length === 1
+    ? `M${padL},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)}`
+    : `M${coords.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' L')}`;
+  const areaD = coords.length === 1
+    ? `M${padL},${h - 2} L${padL},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${h - 2} Z`
+    : `${lineD} L${coords[coords.length - 1][0].toFixed(2)},${h - 2} L${coords[0][0].toFixed(2)},${h - 2} Z`;
+
+  const gid = `spark-fill-${++sparkUid}`;
+  const grad = svg('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 },
+    svg('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': 0.22 }),
+    svg('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': 0.01 }));
+  const guides = [13, 45, 77].map((y) => svg('path', {
+    d: `M0 ${y}H${w}`,
+    stroke: 'var(--rule, var(--line))',
+    'stroke-width': 1,
+    'stroke-dasharray': '3 4',
+    'vector-effect': 'non-scaling-stroke',
+  }));
+  const chartSvg = svg('svg', {
+    viewBox: `0 0 ${w} ${h}`,
+    preserveAspectRatio: 'none',
+    class: 'spark-svg',
+    style: `height:${height}px`,
+  },
+  svg('defs', {}, grad),
+  ...guides,
+  svg('path', { d: areaD, fill: `url(#${gid})` }),
+  svg('path', {
+    d: lineD,
+    fill: 'none',
+    stroke: color,
+    'stroke-width': 2.1,
+    'vector-effect': 'non-scaling-stroke',
+    'stroke-linejoin': 'round',
+    'stroke-linecap': 'round',
+  }));
+
+  const end = coords[coords.length - 1];
+  const dot = el('i.spark-end', {
+    style: {
+      background: color,
+      left: `${(end[0] / w) * 100}%`,
+      top: `${(end[1] / h) * 100}%`,
+      boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 18%, transparent)`,
+    },
+  });
+
+  const hits = el('span.spark-hits',
+    ...points.map((p) => {
+      const slot = el('i', { 'aria-hidden': 'true' });
+      if (p.tip) attachTip(slot, p.tip);
+      return slot;
+    }));
+
+  const plot = el('div.spark-plot', chartSvg, dot, hits);
+  wrap.appendChild(plot);
+
+  const labels = [];
+  if (points.length === 1) {
+    labels.push(points[0].label || '');
+  } else if (points.length <= 5) {
+    labels.push(points[0].label || '', endLabel || points[points.length - 1].label || '');
+  } else {
+    const i1 = Math.round((points.length - 1) / 3);
+    const i2 = Math.round(((points.length - 1) * 2) / 3);
+    labels.push(points[0].label || '', points[i1].label || '', points[i2].label || '', endLabel || points[points.length - 1].label || '');
+  }
+  wrap.appendChild(el('div.spark-axis', ...labels.map((lbl) => el('span', lbl))));
+  return wrap;
 }
 
 // ------------------------------------------------------------------ segmented bar

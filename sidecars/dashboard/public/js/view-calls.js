@@ -1,7 +1,7 @@
 // Calls tab: context growth chart, searchable / filterable per-model-call table with turn
 // separators and compaction rows, plus a per-tool ranking view.
 import { t, fmt } from './i18n.js';
-import { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel } from './format.js';
+import { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel, toolFailureCount } from './format.js';
 import { attachTip, growthChart, mdIcon } from './charts.js';
 
 const COLUMNS = [
@@ -59,7 +59,8 @@ export function matchesSearch(step, query) {
   const idx = /^#?(\d+)$/.exec(q);
   if (idx) return String(step.stepIndex) === idx[1];
   if ((step.model || '').toLowerCase().includes(q)) return true;
-  return (step.tools || []).some((name) => name.toLowerCase().includes(q));
+  const match = (name) => name.toLowerCase().includes(q);
+  return Boolean(step.tools?.some(match) || step.failedTools?.some(match));
 }
 
 function cellValue(step, key) {
@@ -73,12 +74,22 @@ function cellValue(step, key) {
 function viewToggle(view, ctx) {
   const labels = t('callsViews');
   return el('div.seg-control.seg-sm',
-    ...['list', 'tools'].map((v) => el(`button.seg-btn${view.subView === v ? '.active' : ''}`, {
+    ...['list', 'growth', 'tools'].map((v) => el(`button.seg-btn${view.subView === v ? '.active' : ''}`, {
       type: 'button', onclick: () => ctx.actions.setView('calls', { subView: v }),
     }, labels[v])));
 }
 
 // ------------------------------------------------------------------ growth chart
+
+function failureTip(step) {
+  const count = toolFailureCount(step);
+  const other = step.toolErrors - count;
+  return [
+    count ? fmt('toolFailureCount', { n: count }) : '',
+    step.failedTools?.join(', '),
+    other ? fmt('callFailureCount', { n: other }) : '',
+  ].filter(Boolean).join('\n');
+}
 
 function renderGrowth(data, ctx) {
   const steps = (data.steps || []).filter((s) => (s.contextTokens || 0) > 0).slice(-GROWTH_POINTS);
@@ -93,7 +104,7 @@ function renderGrowth(data, ctx) {
     const mark = (s.toolErrors || 0) > 0 ? 'error' : s.cacheBust ? 'bust' : null;
     const extra = [
       s.cacheBust ? `\n· ${t('bust')[s.cacheBustReason] || ''}` : '',
-      s.toolErrors ? `\n· ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
+      s.toolErrors ? `\n· ${failureTip(s)}` : '',
       s.tools?.length ? `\n${fmt('toolsTip', { list: s.tools.join(', ') })}` : '',
     ].join('');
     return {
@@ -201,10 +212,100 @@ function renderTools(data, ctx) {
 
 // ------------------------------------------------------------------ entry
 
+function renderGrowthAttribution(data, ctx) {
+  const view = ctx.state.view.calls;
+  const growthData = data.insights?.growth;
+  const turns = [...(growthData?.turns || [])].reverse();
+  const topTools = growthData?.topTools || [];
+  const cols = t('growthCol');
+  const title = el('h3.card-title.has-tip', t('growthAttrTitle'));
+  attachTip(title, t('growthAttrHint'));
+  const head = el('header.card-head', title, el('div.head-actions', el('span.badge.num', String(turns.length)), viewToggle(view, ctx)));
+  const growthCard = renderGrowthCard(data, ctx);
+
+  const maxToolTok = Math.max(...topTools.map((x) => x.tokens), 1);
+  const topToolsCard = topTools.length
+    ? el('section.card',
+      el('header.card-head', el('h3.card-title', t('growthTopTools')),
+        el('span.muted.small.num', `≈ ${formatTokens(growthData?.cycleToolTokens || 0)}`)),
+      el('div.rank-list',
+        ...topTools.slice(0, 8).map((tool) => {
+          const row = el('div.rank-row',
+            el('i.swatch', { style: { background: tool.errors ? 'var(--crit)' : 'var(--c-toolresult)' } }),
+            el('span.rank-name',
+              el('span.rank-title.mono', tool.name),
+              el('span.rank-sub', `${fmt('callsCount', { n: tool.calls })} · ≈ ${formatTokens(tool.avgTokens)}`)),
+            el('span.rank-bar', el('span.rank-fill', { style: { width: `${(tool.tokens / maxToolTok) * 100}%`, background: tool.errors ? 'var(--crit)' : 'var(--c-toolresult)' } })),
+            el('span.rank-val.num', formatTokens(tool.tokens)),
+            el('span.rank-pct.num', `${tool.sharePercent}%`),
+          );
+          attachTip(row, fmt('growthToolTip', {
+            name: tool.name,
+            tokens: formatTokens(tool.tokens),
+            share: tool.sharePercent,
+            calls: tool.calls,
+            avg: formatTokens(tool.avgTokens),
+            errors: tool.errors,
+          }));
+          return row;
+        })))
+    : null;
+
+  if (!turns.length) {
+    mount(ctx.container, growthCard, topToolsCard, el('section.card.card-flush', head, el('div.empty.empty-sm', t('growthNoTurns'))));
+    return;
+  }
+
+  const rows = turns.map((turn) => {
+    const sign = turn.deltaTokens > 0 ? '+' : '';
+    const deltaText = `${sign}${formatTokens(Math.abs(turn.deltaTokens))}`;
+    const drivers = [];
+    for (const bt of turn.topTools || []) {
+      drivers.push(el(`span.driver-chip${bt.errors ? '.driver-err' : ''}`,
+        el('span.mono', bt.name),
+        el('span.num', `+${formatTokens(bt.tokens)}`)));
+    }
+    if (!drivers.length && turn.breakdown) {
+      const catNames = t('cat');
+      if (turn.breakdown.user > 0) drivers.push(el('span.driver-chip', catNames.userMessages, el('span.num', `+${formatTokens(turn.breakdown.user)}`)));
+      if (turn.breakdown.assistant > 0) drivers.push(el('span.driver-chip', catNames.assistantText, el('span.num', `+${formatTokens(turn.breakdown.assistant)}`)));
+    }
+    return el('tr.clickable', {
+      onclick: () => ctx.actions.goToStep(turn.startStepIndex),
+    },
+    el('td.num.mono', `T${turn.turnIndex}`, turn.compacted ? el('span.chip.chip-muted', t('growthCompactedTag')) : null),
+    el(`td.num${turn.deltaTokens >= 20_000 ? '.cell-warn' : ''}`, turn.deltaTokens < 0 ? `−${formatTokens(Math.abs(turn.deltaTokens))}` : deltaText),
+    el('td.num', formatTokens(turn.endContextTokens)),
+    el('td.num.col-time', String(turn.calls)),
+    el('td.growth-drivers-cell', el('div.growth-drivers', ...drivers)),
+    );
+  });
+
+  mount(ctx.container,
+    growthCard,
+    topToolsCard,
+    el('section.card.card-flush',
+      head,
+      el('div.table-wrap', el('table.data-table.growth-table',
+        el('thead', el('tr',
+          el('th', cols.turn),
+          el('th.num', cols.delta),
+          el('th.num', cols.after),
+          el('th.num.col-time', cols.calls),
+          el('th', cols.drivers),
+        )),
+        el('tbody', rows))),
+    ));
+}
+
 export function renderCalls(container, data, ctx) {
   const view = ctx.state.view.calls;
   if (!data) {
     mount(container, el('div.skeleton-stack', el('div.skeleton.sk-row'), el('div.skeleton.sk-card')));
+    return;
+  }
+  if (view.subView === 'growth') {
+    renderGrowthAttribution(data, { ...ctx, container });
     return;
   }
   if (view.subView === 'tools') {
@@ -304,11 +405,13 @@ export function renderCalls(container, data, ctx) {
     attachTip(timeCell, sources[s.timingSource] || '');
 
     const idxCell = el('td.col-idx.mono', `#${s.stepIndex}`,
-      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, mdIcon(s.toolErrors ? 'error' : 'build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
-      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null);
+      s.toolErrors ? el('span.tool-badge.tool-badge-err', mdIcon('error', 12), fmt('failedBadge', { n: s.toolErrors }))
+        : s.toolCount > 0 ? el('span.tool-badge', mdIcon('build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
+      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null,
+      s.failedTools?.length ? el('span.failed-tools', s.failedTools.join(', ')) : null);
     const idxTip = [
       s.tools?.length ? fmt('toolsTip', { list: s.tools.join(', ') }) : '',
-      s.toolErrors ? fmt('toolErrTip', { n: s.toolErrors }) : '',
+      s.toolErrors ? failureTip(s) : '',
       s.resultTokens ? `→ ${formatTokens(s.resultTokens)}` : '',
       s.thinkingTokens ? fmt('thinkingCell', { v: formatTokens(s.thinkingTokens) }) : '',
       f.idle ? fmt('idleTip', { gap: formatMs(gap) }) : '',

@@ -56,7 +56,7 @@ function isLegacyDataDirectory(path, entries) {
         return record.isFile() && !record.isSymbolicLink();
       });
     }
-    if (!['preferences.json', 'usage-cache.json'].includes(entry)) return false;
+    if (!['preferences.json', 'usage-cache.json', 'calibration.json'].includes(entry)) return false;
     const stat = lstatSync(child);
     return stat.isFile() && !stat.isSymbolicLink();
   });
@@ -99,4 +99,90 @@ export function writePrivateJson(filePath, value) {
   } finally {
     rmSync(temp, { force: true });
   }
+}
+
+/**
+ * Inspect timing JSONL permissions under `timingsDir` without mutating the filesystem.
+ * Counts regular UUID `.jsonl` files and how many have mode bits other than `0600`.
+ */
+export function inspectTimingsPermissions(timingsDir) {
+  const result = { exists: false, total: 0, insecure: 0, latestMtimeMs: 0 };
+  if (!timingsDir || !existsSync(timingsDir)) return result;
+  let dirStat;
+  try {
+    dirStat = lstatSync(timingsDir);
+  } catch {
+    return result;
+  }
+  if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) return result;
+  result.exists = true;
+  let entries;
+  try {
+    entries = readdirSync(timingsDir);
+  } catch {
+    return result;
+  }
+  for (const name of entries) {
+    if (!name.endsWith('.jsonl') || !GUID_RE.test(name.slice(0, -6))) continue;
+    const full = resolve(timingsDir, name);
+    try {
+      const st = lstatSync(full);
+      if (!st.isFile() || st.isSymbolicLink()) continue;
+      result.total++;
+      if ((st.mode & 0o777) !== 0o600) result.insecure++;
+      if (st.mtimeMs > result.latestMtimeMs) result.latestMtimeMs = st.mtimeMs;
+    } catch {
+      // Ignore vanished or unreadable entries.
+    }
+  }
+  return result;
+}
+
+/**
+ * Migrate legacy `0644` timing JSONL files in `timingsDir` to `0600` (and `0700` on the directory).
+ * Rejects symlinks and non-UUID files so unrelated paths are never touched.
+ */
+export function hardenTimingsPermissions(timingsDir) {
+  const result = { checked: 0, hardened: 0, skipped: 0 };
+  if (!timingsDir || !existsSync(timingsDir)) return result;
+  let dirStat;
+  try {
+    dirStat = lstatSync(timingsDir);
+  } catch {
+    return result;
+  }
+  if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) return result;
+  try {
+    if ((dirStat.mode & 0o777) !== 0o700) chmodSync(timingsDir, 0o700);
+  } catch {
+    // Non-fatal on platforms without POSIX mode support.
+  }
+  let entries;
+  try {
+    entries = readdirSync(timingsDir);
+  } catch {
+    return result;
+  }
+  for (const name of entries) {
+    if (!name.endsWith('.jsonl') || !GUID_RE.test(name.slice(0, -6))) {
+      result.skipped++;
+      continue;
+    }
+    const full = resolve(timingsDir, name);
+    try {
+      const st = lstatSync(full);
+      if (!st.isFile() || st.isSymbolicLink()) {
+        result.skipped++;
+        continue;
+      }
+      result.checked++;
+      if ((st.mode & 0o777) !== 0o600) {
+        chmodSync(full, 0o600);
+        result.hardened++;
+      }
+    } catch {
+      result.skipped++;
+    }
+  }
+  return result;
 }

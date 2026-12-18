@@ -7,17 +7,26 @@ import { CAPACITY_PRESETS } from './lib/models.mjs';
 import { computeConversationMetrics } from './lib/metrics.mjs';
 import {
   isValidConversationId,
+  resolvePluginDataDir,
   resolveSidecarSdkUrl,
   resolveTimingsPath,
   resolveTranscriptPath,
 } from './lib/paths.mjs';
 import { readPreferences, writePreferences } from './lib/preferences.mjs';
-import { readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
-import { computeUsageRollup, VALID_RANGE_DAYS } from './lib/usage-rollup.mjs';
+import { readConversationHeader, readConversationTranscript, readHookTimings } from './lib/transcript.mjs';
+import { computeUsageRollup, computeDailyBudgetStatus, VALID_RANGE_DAYS } from './lib/usage-rollup.mjs';
 import { readContextComposition } from './lib/composition.mjs';
-import { buildHandoffMarkdown, readConversationInsights, summarizeInsightsForMetrics } from './lib/insights.mjs';
+import {
+  buildContextGrowthAttribution,
+  buildHandoffBrief,
+  readConversationHandoff,
+  readConversationInsights,
+  summarizeInsightsForMetrics,
+} from './lib/insights.mjs';
 import { scanContextSources, splitResidual } from './lib/context-sources.mjs';
 import { fetchHostConversationTitles, getCachedHostTitles } from './lib/conversations-api.mjs';
+import { computeDataHealth } from './lib/health.mjs';
+import { hardenTimingsPermissions } from './lib/storage.mjs';
 import { checkRequest, readJsonBody } from './lib/http-security.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -103,23 +112,47 @@ const MAX_SUBAGENT_MEMBERS = 40;
 const MAX_RANGE_OFFSET = 520;
 const MAX_STEP_TOOL_NAMES = 12;
 
+function createWorkspaceMasker(zh = true) {
+  const map = new Map();
+  return (name) => {
+    if (!name) return name;
+    if (!map.has(name)) {
+      const idx = map.size + 1;
+      map.set(name, zh ? `项目 ${idx}` : `Project ${idx}`);
+    }
+    return map.get(name);
+  };
+}
+
 /**
- * Enrich computed metrics with transcript insights (tools, hogs, thinking) and the Turn-0
- * rules / skills / MCP breakdown of the composition residual.
+ * Enrich computed metrics with transcript insights (tools, hogs, thinking, growth attribution)
+ * and the Turn-0 rules / skills / MCP breakdown of the composition residual.
  */
-function attachInsights(metrics, transcriptPath, wsParam, env) {
+function attachInsights(metrics, transcriptPath, wsParam, env, { privacyMode = false } = {}) {
   const insights = readConversationInsights(transcriptPath);
   metrics.insights = summarizeInsightsForMetrics(insights, {
     usedTokens: metrics.context?.usedTokens || 0,
     outputTokens: metrics.sessionTotals?.outputTokens || 0,
     justCompacted: Boolean(metrics.context?.justCompacted),
   });
+  if (insights && metrics.insights) {
+    metrics.insights.growth = buildContextGrowthAttribution(insights, metrics.steps, metrics.checkpoints);
+    if (privacyMode && Array.isArray(metrics.insights.hogs)) {
+      metrics.insights.hogs = metrics.insights.hogs.map((h) => ({ ...h, label: '' }));
+    }
+  }
   if (insights) {
     for (const row of metrics.steps || []) {
       const info = insights.stepInfo.get(row.stepIndex);
       if (!info) continue;
       row.tools = info.tools.slice(0, MAX_STEP_TOOL_NAMES);
+      if (!privacyMode && info.toolLabel) row.toolLabel = info.toolLabel;
       row.toolErrors = info.errors;
+      if (info.errors) {
+        // Keep the legacy total, including ERROR_MESSAGE, distinct from matched tool results.
+        row.toolFailureCount = info.failedTools.length;
+        row.failedTools = [...new Set(info.failedTools)].slice(0, MAX_STEP_TOOL_NAMES);
+      }
       row.resultTokens = info.resultTokens;
       row.toolMs = info.toolMs || null;
       row.thinkingTokens = info.thinkingTokens;
@@ -127,7 +160,12 @@ function attachInsights(metrics, transcriptPath, wsParam, env) {
   }
   const workspacePaths = typeof wsParam === 'string' && wsParam ? wsParam.split('\n') : [];
   const sources = scanContextSources({ env, workspacePaths });
-  metrics.contextSources = sources;
+  metrics.contextSources = privacyMode && sources
+    ? {
+        ...sources,
+        rules: (sources.rules || []).map((r, i) => ({ ...r, name: `Rule ${i + 1}` })),
+      }
+    : sources;
   if (metrics.composition?.items) {
     const residual = metrics.composition.items.find((it) => it.key === 'systemAndTools');
     metrics.composition.residual = splitResidual(residual?.tokens || 0, sources);
@@ -157,10 +195,28 @@ function jsonReply(status, payload) {
   };
 }
 
+function resolveSingleTitle(convId, transcriptPath, hostTitles) {
+  if (!convId) return { title: null, titleSource: null };
+  const hostEntry = hostTitles?.get?.(convId);
+  if (hostEntry?.title) {
+    return { title: hostEntry.title, titleSource: hostEntry.source };
+  }
+  const header = readConversationHeader(transcriptPath);
+  return { title: header.title ?? null, titleSource: header.title ? 'transcript' : null };
+}
+
 /**
  * Pure request handler factory decoupled from HTTP/Sidecar transport for clean testing.
  */
 export function createDashboardService({ env = process.env } = {}) {
+  // Migrate any legacy 0644 timing files to 0600 once per service instance.
+  let migrationResult = null;
+  try {
+    migrationResult = hardenTimingsPermissions(join(resolvePluginDataDir(env), 'timings'));
+  } catch {
+    migrationResult = null;
+  }
+
   return {
     getPage(pathname) {
       if (typeof pathname === 'string' && pathname.startsWith('/js/')) {
@@ -202,14 +258,17 @@ export function createDashboardService({ env = process.env } = {}) {
       }
 
       const prefs = readPreferences(env);
-      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
+      const privacyMode = prefs.privacyMode === true;
+      const showTitles = prefs.showConversationTitles === true && !privacyMode;
+      const hostTitles = showTitles ? getCachedHostTitles(env) : null;
+      // Skip reading all conversation headers during high-frequency polling; only resolve the selected conversation's title below.
       const rollup = computeUsageRollup({
         env,
         persistCache: true,
         keepLedger: prefs.keepLedger,
-        withHeaders: prefs.showConversationTitles,
-        hostTitles,
+        withHeaders: false,
         capacityOverrides: prefs.capacityOverrides,
+        enabledSurfaces: prefs.enabledSurfaces,
       });
       const envConv = isValidConversationId(env.ANTIGRAVITY_CONVERSATION_ID)
         ? env.ANTIGRAVITY_CONVERSATION_ID.trim()
@@ -221,6 +280,8 @@ export function createDashboardService({ env = process.env } = {}) {
           ? (newestUserConv?.conversationId ?? envConv ?? null)
           : (envConv ?? newestUserConv?.conversationId ?? null));
 
+      const dailyBudget = computeDailyBudgetStatus(prefs.dailyBudget, rollup.totals);
+
       if (!convId) {
         const empty = computeConversationMetrics({
           conversationId: null,
@@ -228,9 +289,11 @@ export function createDashboardService({ env = process.env } = {}) {
           timings: { exists: false, windows: [] },
           capacityOverrides: prefs.capacityOverrides,
           calibration: rollup.calibration,
+          alertThresholds: prefs.alertThresholds,
         });
         return jsonReply(200, {
           ...empty,
+          dailyBudget,
           preferences: prefs,
           capacityPresets: CAPACITY_PRESETS,
           appVersion: APP_VERSION,
@@ -256,6 +319,7 @@ export function createDashboardService({ env = process.env } = {}) {
         timings,
         capacityOverrides: prefs.capacityOverrides,
         calibration: rollup.calibration,
+        alertThresholds: prefs.alertThresholds,
         subagents: subagentTree,
         fallbackModel: convMeta?.model
           ? { name: convMeta.model, inferred: Boolean(convMeta.modelInferred), source: convMeta.modelSource }
@@ -281,16 +345,33 @@ export function createDashboardService({ env = process.env } = {}) {
       if (!metrics.workspace && convMeta?.workspace) {
         metrics.workspace = convMeta.workspace;
       }
+      if (privacyMode && metrics.workspace) {
+        metrics.workspace = prefs.locale === 'zh-CN' ? '项目（已隐藏）' : 'Workspace (hidden)';
+      }
       if (!metrics.surface && convMeta?.surface) {
         metrics.surface = convMeta.surface;
       }
-      attachInsights(metrics, transcriptPath, query.ws, env);
+      attachInsights(metrics, transcriptPath, query.ws, env, { privacyMode });
+
+      let title = null;
+      let titleSource = null;
+      let rootTitle = null;
+      if (showTitles) {
+        const resolvedTitle = resolveSingleTitle(convId, transcriptPath, hostTitles);
+        title = resolvedTitle.title;
+        titleSource = resolvedTitle.titleSource;
+        const rootId = convMeta?.rootConversationId ?? null;
+        if (rootId && rootId !== convId) {
+          rootTitle = resolveSingleTitle(rootId, resolveTranscriptPath(rootId, env), hostTitles).title;
+        }
+      }
 
       return jsonReply(200, {
         ...metrics,
-        title: prefs.showConversationTitles ? (convMeta?.title ?? null) : null,
-        titleSource: prefs.showConversationTitles ? (convMeta?.titleSource ?? null) : null,
-        rootTitle: prefs.showConversationTitles ? (convMeta?.rootTitle ?? null) : null,
+        title,
+        titleSource,
+        rootTitle,
+        dailyBudget,
         preferences: prefs,
         capacityPresets: CAPACITY_PRESETS,
         appVersion: APP_VERSION,
@@ -299,17 +380,29 @@ export function createDashboardService({ env = process.env } = {}) {
 
     getConversations() {
       const prefs = readPreferences(env);
-      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
+      const privacyMode = prefs.privacyMode === true;
+      const showTitles = prefs.showConversationTitles === true && !privacyMode;
+      const hostTitles = showTitles ? getCachedHostTitles(env) : null;
       const rollup = computeUsageRollup({
         env,
         persistCache: true,
         keepLedger: prefs.keepLedger,
-        withHeaders: prefs.showConversationTitles,
+        withHeaders: showTitles,
         hostTitles,
         capacityOverrides: prefs.capacityOverrides,
+        enabledSurfaces: prefs.enabledSurfaces,
       });
+      let conversations = rollup.conversations;
+      if (privacyMode) {
+        const maskWs = createWorkspaceMasker(prefs.locale === 'zh-CN');
+        conversations = conversations.map((c) => ({
+          ...c,
+          workspace: c.workspace ? maskWs(c.workspace) : null,
+        }));
+      }
       return jsonReply(200, {
-        conversations: rollup.conversations,
+        conversations,
+        sources: rollup.sources,
       });
     },
 
@@ -323,17 +416,56 @@ export function createDashboardService({ env = process.env } = {}) {
         return jsonReply(400, { error: 'invalid_offset' });
       }
       const prefs = readPreferences(env);
-      const hostTitles = prefs.showConversationTitles ? getCachedHostTitles(env) : null;
-      const { conversations, calibration, subagentsByRoot, ...rest } = computeUsageRollup({
+      const privacyMode = prefs.privacyMode === true;
+      const showTitles = prefs.showConversationTitles === true && !privacyMode;
+      const hostTitles = showTitles ? getCachedHostTitles(env) : null;
+      const { conversations, calibration, subagentsByRoot, diagnostics, ...rest } = computeUsageRollup({
         env,
         persistCache: true,
         rangeDays: requested,
         rangeOffset: offset,
         keepLedger: prefs.keepLedger,
-        withHeaders: prefs.showConversationTitles,
+        withHeaders: showTitles,
         hostTitles,
+        enabledSurfaces: prefs.enabledSurfaces,
       });
-      return jsonReply(200, { ...rest, conversationCount: conversations.length });
+      const dailyBudget = computeDailyBudgetStatus(prefs.dailyBudget, rest.totals);
+      if (privacyMode) {
+        const maskWs = createWorkspaceMasker(prefs.locale === 'zh-CN');
+        const maskedByWorkspace = (rest.byWorkspace || []).map((w) => ({ ...w, workspace: maskWs(w.workspace) }));
+        const maskedRange = rest.range
+          ? {
+              ...rest.range,
+              byWorkspace: (rest.range.byWorkspace || []).map((w) => ({ ...w, workspace: maskWs(w.workspace) })),
+              sessions: (rest.range.sessions || []).map((s) => ({
+                ...s,
+                title: null,
+                workspace: s.workspace ? maskWs(s.workspace) : null,
+              })),
+            }
+          : rest.range;
+        return jsonReply(200, {
+          ...rest,
+          byWorkspace: maskedByWorkspace,
+          range: maskedRange,
+          dailyBudget,
+          conversationCount: conversations.length,
+        });
+      }
+      return jsonReply(200, { ...rest, dailyBudget, conversationCount: conversations.length });
+    },
+
+    getHealth() {
+      const prefs = readPreferences(env);
+      const rollup = computeUsageRollup({
+        env,
+        persistCache: true,
+        keepLedger: prefs.keepLedger,
+        withHeaders: false,
+        capacityOverrides: prefs.capacityOverrides,
+        enabledSurfaces: prefs.enabledSurfaces,
+      });
+      return jsonReply(200, computeDataHealth({ env, rollup, prefs, migrationResult }));
     },
 
     getHandoff(query = {}) {
@@ -342,16 +474,73 @@ export function createDashboardService({ env = process.env } = {}) {
       }
       const convId = query.conversationId.trim();
       const transcriptPath = resolveTranscriptPath(convId, env);
-      const insights = readConversationInsights(transcriptPath);
-      if (!insights) return jsonReply(404, { error: 'not_found' });
+      const handoffData = readConversationHandoff(transcriptPath);
+      if (!handoffData) return jsonReply(404, { error: 'not_found' });
       const metricsReply = this.getMetrics({ conversationId: convId });
       const metrics = metricsReply.status === 200 ? JSON.parse(metricsReply.body) : null;
       const prefs = readPreferences(env);
-      const markdown = buildHandoffMarkdown(insights, metrics, {
+      const privacyLocked = prefs.privacyMode === true;
+      // Default GET always returns fully redacted markdown and NEVER exposes raw `segments.original`.
+      const brief = buildHandoffBrief(handoffData, metrics, {
+        zh: prefs.locale === 'zh-CN',
+        title: privacyLocked ? null : (metrics?.title ?? metrics?.rootTitle ?? null),
+        redact: true,
+        privacyMode: privacyLocked,
+      });
+      return jsonReply(200, {
+        conversationId: convId,
+        revision: brief.revision,
+        markdown: brief.markdown,
+        redactedByDefault: true,
+        privacyLocked,
+        restoredIds: [],
+        redaction: brief.redaction,
+      });
+    },
+
+    restoreHandoff(body = {}) {
+      if (!isValidConversationId(body?.conversationId)) {
+        return jsonReply(400, { error: 'invalid_conversation_id' });
+      }
+      const prefs = readPreferences(env);
+      if (prefs.privacyMode === true) {
+        return jsonReply(403, { error: 'privacy_mode_active' });
+      }
+      const restoreIds = Array.isArray(body.restoreIds)
+        ? body.restoreIds.filter((id) => typeof id === 'string' && /^[scp]_[a-f0-9]{16}$/.test(id)).slice(0, 200)
+        : [];
+      const expectedRevision = typeof body.revision === 'string' && /^[a-f0-9]{16}$/.test(body.revision)
+        ? body.revision
+        : null;
+      const convId = body.conversationId.trim();
+      const transcriptPath = resolveTranscriptPath(convId, env);
+      const handoffData = readConversationHandoff(transcriptPath);
+      if (!handoffData) return jsonReply(404, { error: 'not_found' });
+      const metricsReply = this.getMetrics({ conversationId: convId });
+      const metrics = metricsReply.status === 200 ? JSON.parse(metricsReply.body) : null;
+      const brief = buildHandoffBrief(handoffData, metrics, {
         zh: prefs.locale === 'zh-CN',
         title: metrics?.title ?? metrics?.rootTitle ?? null,
+        redact: true,
+        restoreIds,
+        expectedRevision,
+        privacyMode: false,
       });
-      return jsonReply(200, { conversationId: convId, markdown });
+      if (brief.stale) {
+        return jsonReply(409, {
+          error: 'handoff_stale',
+          revision: brief.revision,
+        });
+      }
+      return jsonReply(200, {
+        conversationId: convId,
+        revision: brief.revision,
+        markdown: brief.markdown,
+        redactedByDefault: true,
+        privacyLocked: false,
+        restoredIds: brief.restoredIds,
+        redaction: brief.redaction,
+      });
     },
 
     getPreferences() {
@@ -487,13 +676,15 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
       if (req.method === 'GET') {
         const query = Object.fromEntries(url.searchParams.entries());
         if (url.pathname === '/api/metrics' || url.pathname === '/api/conversations' || url.pathname === '/api/history') {
-          if (readPreferences(env).showConversationTitles) {
+          const prefsNow = readPreferences(env);
+          if (prefsNow.showConversationTitles && !prefsNow.privacyMode) {
             await fetchHostConversationTitles(env, { force: query.refresh === '1' });
           }
         }
         if (url.pathname === '/api/metrics') return sendReply(service.getMetrics(query));
         if (url.pathname === '/api/conversations') return sendReply(service.getConversations());
         if (url.pathname === '/api/history') return sendReply(service.getHistory(query));
+        if (url.pathname === '/api/health') return sendReply(service.getHealth());
         if (url.pathname === '/api/preferences') return sendReply(service.getPreferences());
         if (url.pathname === '/api/handoff') return sendReply(service.getHandoff(query));
       }
@@ -501,6 +692,11 @@ function createHttpHandler({ service, token, env, server, standalone, preload })
       if (req.method === 'POST' && url.pathname === '/api/preferences') {
         const parsed = await readJsonBody(req);
         return sendReply(service.updatePreferences(parsed));
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/handoff') {
+        const parsed = await readJsonBody(req);
+        return sendReply(service.restoreHandoff(parsed));
       }
 
       if (!standalone && req.method === 'POST' && url.pathname === '/_sidecar/get-conversation-metadata') {

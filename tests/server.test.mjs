@@ -112,11 +112,16 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       locale: 'en',
       sessionStartPill: false,
       inlineContextAlert: true,
+      alertThresholds: [70, 85, 95],
       showConversationTitles: false,
+      privacyMode: false,
       keepLedger: true,
+      enabledSurfaces: { desktop: true, ide: true, cli: true },
+      dailyBudget: { enabled: false, metric: 'cost', limit: 20, warnPercent: 80 },
       currency: 'USD',
       usdRate: null,
       numberStyle: 'auto',
+      uiStyle: 'paper',
       theme: 'dark',
       fontScale: 'md',
       fontFamily: 'auto',
@@ -149,12 +154,17 @@ test('standalone dashboard HTTP server serves CSP UI, metrics API, history, and 
       locale: 'en',
       sessionStartPill: true,
       inlineContextAlert: true,
+      alertThresholds: [70, 85, 95],
       showConversationTitles: false,
+      privacyMode: false,
       keepLedger: true,
+      enabledSurfaces: { desktop: true, ide: true, cli: true },
+      dailyBudget: { enabled: false, metric: 'cost', limit: 20, warnPercent: 80 },
       currency: 'USD',
       usdRate: null,
       numberStyle: 'auto',
       capacityOverrides: {},
+      uiStyle: 'paper',
       theme: 'dark',
       fontScale: 'md',
       fontFamily: 'auto',
@@ -241,11 +251,14 @@ test('Aux Pane conversationId=latest overrides pinned ANTIGRAVITY_CONVERSATION_I
   mkdirSync(join(cliAppData, 'brain', childAgentConv, '.system_generated', 'logs'), { recursive: true });
   mkdirSync(join(pluginData, 'timings'), { recursive: true });
 
+  const recentBase = Date.now() - 2 * 3600 * 1000;
+  const isoAt = (offsetSec) => new Date(recentBase + offsetSec * 1000).toISOString();
+
   writeFileSync(
     join(desktopAppData, 'brain', oldHostConv, '.system_generated', 'logs', 'transcript.jsonl'),
     [
-      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-11-15T09:00:00Z', content: 'old' },
-      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-15T09:00:05Z', input_tokens: 5000, cache_read_tokens: 0, output_tokens: 200 },
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: isoAt(-3600), content: 'old' },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: isoAt(-3595), input_tokens: 5000, cache_read_tokens: 0, output_tokens: 200 },
     ].map((x) => JSON.stringify(x)).join('\n') + '\n',
     'utf8'
   );
@@ -254,23 +267,23 @@ test('Aux Pane conversationId=latest overrides pinned ANTIGRAVITY_CONVERSATION_I
   writeFileSync(
     join(cliAppData, 'brain', newestCliConv, '.system_generated', 'logs', 'transcript.jsonl'),
     [
-      { step_index: 0, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', created_at: '2026-11-15T12:00:00Z', content: '' },
-      { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: '2026-11-15T12:00:01Z', content: '<USER_REQUEST>\nCLI session\n</USER_REQUEST>' },
-      { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-15T12:00:05Z', input_tokens: 12000, cache_read_tokens: 48000, output_tokens: 1000 },
+      { step_index: 0, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', created_at: isoAt(0), content: '' },
+      { step_index: 1, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: isoAt(1), content: '<USER_REQUEST>\nCLI session\n</USER_REQUEST>' },
+      { step_index: 2, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: isoAt(5), input_tokens: 12000, cache_read_tokens: 48000, output_tokens: 1000 },
     ].map((x) => JSON.stringify(x)).join('\n') + '\n',
     'utf8'
   );
   writeFileSync(
     join(pluginData, 'timings', `${newestCliConv}.jsonl`),
-    JSON.stringify({ ts: Date.parse('2026-11-15T12:00:01Z'), event: 'pre', ws: 'agy-context-monitor', surface: 'cli' }) + '\n',
+    JSON.stringify({ ts: recentBase + 1000, event: 'pre', ws: 'agy-context-monitor', surface: 'cli' }) + '\n',
     'utf8'
   );
 
   writeFileSync(
     join(cliAppData, 'brain', childAgentConv, '.system_generated', 'logs', 'transcript.jsonl'),
     [
-      { step_index: 0, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', created_at: '2026-11-15T12:01:00Z', content: `[Message] sender=${newestCliConv} content=helper` },
-      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: '2026-11-15T12:01:05Z', input_tokens: 4000, cache_read_tokens: 16000, output_tokens: 500 },
+      { step_index: 0, source: 'SYSTEM', type: 'SYSTEM_MESSAGE', created_at: isoAt(60), content: `[Message] sender=${newestCliConv} content=helper` },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', created_at: isoAt(65), input_tokens: 4000, cache_read_tokens: 16000, output_tokens: 500 },
     ].map((x) => JSON.stringify(x)).join('\n') + '\n',
     'utf8'
   );

@@ -12,7 +12,12 @@ import {
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertOwnedDataDirectory, assertSafeDirectoryLocation, ensurePrivateDataDirectory } from '../sidecars/dashboard/lib/storage.mjs';
+import {
+  assertOwnedDataDirectory,
+  assertSafeDirectoryLocation,
+  ensurePrivateDataDirectory,
+  hardenTimingsPermissions,
+} from '../sidecars/dashboard/lib/storage.mjs';
 
 const PLUGIN_ID = 'agy-context-monitor';
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +70,7 @@ function install() {
 
   assertSafeTargetOwnership(targetDir);
   ensurePrivateDataDirectory(dataDir);
+  hardenTimingsPermissions(join(dataDir, 'timings'));
 
   const stageDir = `${targetDir}.staging-${process.pid}`;
   if (existsSync(stageDir)) {

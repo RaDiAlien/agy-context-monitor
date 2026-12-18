@@ -127,8 +127,12 @@ function modalShell(title, body, status, titleTip = null) {
   return backdrop;
 }
 
-/** Handoff brief: generated on demand by the sidecar from the local transcript, never stored. */
-export async function openHandoff({ state, getJson }) {
+/**
+ * Handoff brief: generated on demand by the sidecar, auto-redacted by default.
+ * Default GET receives NO raw secrets; unchecking an item requests selective restoration
+ * via authenticated `POST /api/handoff` (blocked while Privacy Mode is enabled).
+ */
+export async function openHandoff({ state, getJson, postJson }) {
   document.querySelector('.modal-backdrop')?.remove();
   const convId = state.metrics?.conversationId;
   const status = el('div.export-status', { role: 'status' });
@@ -144,14 +148,165 @@ export async function openHandoff({ state, getJson }) {
     body.replaceChildren(el('p.hint', t('handoffFailed')));
     return;
   }
+
+  let baseRedactedMarkdown = data.markdown;
+  let currentRevision = data.revision || null;
+  const privacyLocked = Boolean(data.privacyLocked);
+  let items = Array.isArray(data.redaction?.items) ? data.redaction.items : [];
+  const disabledIds = new Set();
+  let expanded = false;
+  let requestSeq = 0;
+
   const area = el('textarea.export-text.handoff-area', { readonly: true, spellcheck: 'false' });
-  area.value = data.markdown;
+  area.value = baseRedactedMarkdown;
+
+  const redactBox = el('div.redact-box');
+  const catLabels = t('redactionCat');
+  const categories = ['secret', 'command', 'path'];
+
+  const renderRedactionBar = () => {
+    if (!items.length) {
+      redactBox.className = 'redact-box redact-clean';
+      redactBox.replaceChildren(
+        el('div.redact-head',
+          el('span.redact-title', mdIcon('check', 15), t('redactionNone'))),
+      );
+      return;
+    }
+
+    let activeOccurrences = 0;
+    const totalOccurrences = items.reduce((a, it) => a + (it.count || 1), 0);
+    for (const it of items) {
+      if (!disabledIds.has(it.id)) activeOccurrences += (it.count || 1);
+    }
+
+    const head = el('div.redact-head',
+      el('span.redact-title.has-tip', mdIcon('shield', 15), fmt('redactionSummary', { active: activeOccurrences, total: totalOccurrences })),
+      privacyLocked
+        ? el('span.redact-locked', mdIcon('eyeOff', 13), t('privacyMode'))
+        : el('div.redact-controls',
+          expanded ? el('button.mini-btn.mini-btn-text', {
+            type: 'button',
+            onclick: () => {
+              if (disabledIds.size === 0) items.forEach((it) => disabledIds.add(it.id));
+              else disabledIds.clear();
+              syncPreview();
+            },
+          }, disabledIds.size === 0 ? t('redactionAllOff') : t('redactionAllOn')) : null,
+          el('button.mini-btn', {
+            type: 'button',
+            onclick: () => { expanded = !expanded; renderRedactionBar(); },
+          }, expanded ? t('redactionCollapse') : t('redactionExpand')),
+        ),
+    );
+    attachTip(head.firstChild, privacyLocked ? t('handoffPrivacyLocked') : t('redactionHint'));
+
+    if (privacyLocked) {
+      redactBox.className = 'redact-box';
+      redactBox.replaceChildren(head, el('div.muted.small', t('handoffPrivacyLocked')));
+      return;
+    }
+
+    const catChips = categories
+      .map((cat) => {
+        const catItems = items.filter((it) => it.category === cat);
+        if (!catItems.length) return null;
+        const activeInCat = catItems.filter((it) => !disabledIds.has(it.id)).length;
+        const allOn = activeInCat === catItems.length;
+        const count = catItems.reduce((a, it) => a + (it.count || 1), 0);
+        return el(`button.filter-chip.filter-chip-sm${activeInCat > 0 ? '.active' : ''}`, {
+          type: 'button',
+          onclick: () => {
+            for (const it of catItems) {
+              if (allOn) disabledIds.add(it.id);
+              else disabledIds.delete(it.id);
+            }
+            syncPreview();
+          },
+        }, catLabels[cat] || cat, el('span.count', String(count)));
+      })
+      .filter(Boolean);
+
+    const listNode = expanded
+      ? el('div.redact-list',
+        ...items.map((it) => {
+          const checked = !disabledIds.has(it.id);
+          return el(`label.redact-item${checked ? '' : '.restored'}`,
+            el('input', {
+              type: 'checkbox',
+              checked,
+              onchange: (e) => {
+                if (e.target.checked) disabledIds.delete(it.id);
+                else disabledIds.add(it.id);
+                syncPreview();
+              },
+            }),
+            el(`span.redact-cat.cat-${it.category}`, catLabels[it.category] || it.category),
+            el('span.redact-preview.mono', it.preview),
+            el('span.redact-arrow', '→'),
+            el('span.redact-repl.mono', it.replacement),
+            it.count > 1 ? el('span.muted.small.num', `×${it.count}`) : null,
+          );
+        }),
+      )
+      : null;
+
+    redactBox.className = 'redact-box';
+    redactBox.replaceChildren(
+      head,
+      catChips.length ? el('div.chip-group', ...catChips) : null,
+      listNode,
+    );
+  };
+
+  const syncPreview = async () => {
+    // Always advance sequence BEFORE returning early so late responses can NEVER overwrite a re-redacted preview.
+    const seq = ++requestSeq;
+    renderRedactionBar();
+    if (disabledIds.size === 0 || !postJson) {
+      area.value = baseRedactedMarkdown;
+      status.textContent = '';
+      return;
+    }
+    status.textContent = t('handoffRestoring');
+    const updated = await postJson('/api/handoff', {
+      conversationId: convId,
+      revision: currentRevision,
+      restoreIds: [...disabledIds],
+    });
+    if (seq !== requestSeq || disabledIds.size === 0) return;
+    if (updated?.error === 'handoff_stale') {
+      // Conversation changed since the modal opened; reload fresh redacted brief and reset selections.
+      const fresh = await getJson(`/api/handoff?conversationId=${encodeURIComponent(convId)}`);
+      if (seq !== requestSeq) return;
+      if (fresh?.markdown) {
+        baseRedactedMarkdown = fresh.markdown;
+        currentRevision = fresh.revision || null;
+        items = Array.isArray(fresh.redaction?.items) ? fresh.redaction.items : [];
+        disabledIds.clear();
+        area.value = baseRedactedMarkdown;
+        renderRedactionBar();
+        status.textContent = t('handoffStaleReloaded');
+      }
+      return;
+    }
+    if (updated?.markdown) {
+      area.value = updated.markdown;
+      status.textContent = '';
+    } else {
+      status.textContent = t('handoffFailed');
+    }
+  };
+
+  renderRedactionBar();
+
   const name = `handoff-${convId.slice(0, 8)}-${stamp()}.md`;
   body.replaceChildren(
+    redactBox,
     area,
     el('div.modal-actions',
-      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
-      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
+      el('button.btn', { type: 'button', onclick: () => download(name, area.value, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
+      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(area.value, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
   );
 }
 

@@ -66,7 +66,7 @@ test('all standalone telemetry APIs require a per-start token, including GET', a
     assert.match(started.token, /^[a-f0-9]{64}$/);
     assert.equal(new URL(started.url).hash, `#token=${started.token}`);
     assert.equal(new URL(started.url).search, '');
-    for (const path of ['/api/metrics', '/api/conversations', '/api/history', '/api/preferences']) {
+    for (const path of ['/api/metrics', '/api/conversations', '/api/history', '/api/health', '/api/preferences']) {
       assert.equal((await fetch(base + path)).status, 401);
       assert.equal((await fetch(base + path, { headers: { 'X-Sidecar-Token': 'wrong' } })).status, 401);
       assert.equal((await fetch(base + path, { headers: auth })).status, 200);

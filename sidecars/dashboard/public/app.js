@@ -40,6 +40,29 @@ const zh = {
   noConversation: '还没有可显示的会话。开始一次对话后这里会实时更新。',
 
   // hero
+  capacityLabel: '上下文容量',
+  untilCompact: '距自动压缩约',
+  turnsLeft: '轮对话',
+  callsLeft: '次调用',
+  nextTurn: '下一轮',
+  nextCall: '下一次调用',
+  capacityLeft: '剩余',
+  fillStatus: '上下文状态',
+  hitLabel: '缓存命中',
+  usageLabel: '会话用量',
+  costLabel: '预估费用',
+  trendSpeed: '速率',
+  trendContext: '上下文',
+  contextTrend: '上下文增长',
+  recentCalls: '最近调用',
+  allCalls: '全部调用',
+  toolFailureCount: '工具调用失败 {n} 次',
+  callFailureCount: '调用失败 {n} 次',
+  turnFailed: '本轮 {n} 次',
+  failurePillShort: '失败 {n}',
+  failurePillTip: '点击筛选失败调用',
+  failedBadge: '失败 ×{n}',
+  windowDetails: '容量与压缩',
   used: '已用',
   remaining: '距离压缩',
   stepCache: '本步缓存命中',
@@ -298,6 +321,29 @@ const en = {
   connectionFailed: 'Unable to read telemetry; retrying automatically.',
   noConversation: 'No conversation to show yet. Start one and this view updates live.',
 
+  capacityLabel: 'Context capacity',
+  untilCompact: 'Until auto-compaction',
+  turnsLeft: 'turns',
+  callsLeft: 'calls',
+  nextTurn: 'Next turn',
+  nextCall: 'Next call',
+  capacityLeft: 'Free',
+  fillStatus: 'Context status',
+  hitLabel: 'Cache hit',
+  usageLabel: 'Session usage',
+  costLabel: 'Est. cost',
+  trendSpeed: 'Speed',
+  trendContext: 'Context',
+  contextTrend: 'Context growth',
+  recentCalls: 'Recent calls',
+  allCalls: 'All calls',
+  toolFailureCount: 'Tool failures · {n}',
+  callFailureCount: 'Call failures · {n}',
+  turnFailed: '{n} this turn',
+  failurePillShort: '{n} failed',
+  failurePillTip: 'Click to filter failed calls',
+  failedBadge: 'Failed ×{n}',
+  windowDetails: 'Capacity & compaction',
   used: 'Used',
   remaining: 'Until compaction',
   stepCache: 'Step cache hit',
@@ -681,6 +727,307 @@ Object.assign(en, {
   ledgerHint: 'After a conversation is deleted, keep its daily token counts (no content) in the private local cache so totals do not shrink. Turning this off clears it immediately.',
 });
 
+// v1.6: handoff auto-redaction, cross-surface controls, and data health check.
+Object.assign(zh, {
+  handoffNote: '按需生成且默认自动脱敏，仅在本机内存中处理，不会保存到磁盘。',
+  redactionSummary: '已自动脱敏 {active} / {total} 处敏感信息',
+  redactionNone: '未检测到密钥、敏感命令参数或绝对路径',
+  redactionHint: '勾选表示保持脱敏，取消勾选可在复制或下载前逐项还原原文',
+  redactionCat: { secret: '密钥/令牌', command: '敏感命令', path: '绝对路径' },
+  redactionExpand: '逐项管理',
+  redactionCollapse: '收起明细',
+  redactionAllOn: '全部脱敏',
+  redactionAllOff: '全部还原',
+  setSources: '数据源（跨端统计）',
+  setSourcesHint: '分别控制桌面端、IDE、CLI 会话是否计入统计和会话列表；关闭不会把会话标记为已删除',
+  surfaceNames: { desktop: '桌面端 (Desktop)', ide: 'IDE', cli: '命令行 (CLI)' },
+  surfaceShort: { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' },
+  sourceDetected: '已发现 · {n} 个会话',
+  sourceExcluded: '已关闭 · {n} 个未计入',
+  sourceNotFound: '未检测到目录',
+  sourceChipTip: '{name}：{status}\n点击切换是否计入统计',
+  setHealth: '数据健康检查',
+  healthRefresh: '重新检查',
+  healthLoading: '正在检查本地数据…',
+  healthStatus: { healthy: '健康', attention: '需关注', warning: '警告' },
+  healthAllGood: '所有数据源、Hook 权限、校准与缓存状态均正常。',
+  healthRowCoverage: '会话覆盖',
+  healthRowHooks: 'Hook 与权限',
+  healthRowModels: '模型识别与校准',
+  healthRowCache: '缓存与账本',
+  healthCoverageVal: '已收录 {included} · 未计入 {excluded}',
+  healthCoverageTip: '按端统计：{detail}\n无法读取的 transcript：{unreadable}',
+  healthHooksVal: '覆盖 {covered}/{total}（{pct}%）· {files} 个计时文件',
+  healthHooksTip: '最近 Hook 活动：{last}\n权限 0600 检查：{perms}',
+  healthHooksNoEvents: '暂无记录',
+  healthPermsOk: '全部为 0600',
+  healthPermsMigrated: '全部为 0600（本次自动迁移 {n} 个旧文件）',
+  healthPermsWarn: '{n} 个文件非 0600',
+  healthModelsVal: '显式 {explicit}% · 推断 {inferred}% · 未知 {unknown}%',
+  healthModelsTip: '共 {steps} 次模型调用\n跨会话容量校准：{models} 个模型族（{sync}）',
+  healthSyncOn: '已同步至 Hook',
+  healthSyncOff: '未同步',
+  healthCacheVal: 'v{ver} · {status} · {entries} 活跃 / {ledger} 留存',
+  healthCacheTip: '缓存文件大小：{size}',
+  healthCacheStatus: { ok: '正常', missing: '尚未生成', upgraded: '已自动升级', corrupt: '异常已重建' },
+  healthIssues: {
+    surface_excluded: '有 {count} 个会话位于已关闭的客户端（{surfaces}），未计入当前统计。',
+    unreadable_transcripts: '发现 {count} 个无法读取或为空的 transcript 文件。',
+    hooks_inactive: '未检测到 Hook 计时记录，纯文本回复速率与 85% 会话内预警将不可用。',
+    timing_permissions: '仍有 {count} 个计时文件权限非 0600。',
+    high_inferred_ratio: '{pct}% 的调用依赖模型推断或未识别，可能影响费用估算精度。',
+    cache_corrupt: '检测到缓存损坏并已自动重建。',
+    cache_upgraded: '缓存已自动升级至 v{version}（支持按小时分模型计费与 Hook 校准共享）。',
+  },
+});
+
+Object.assign(en, {
+  handoffNote: 'Generated on demand and auto-redacted by default; never stored on disk.',
+  redactionSummary: 'Auto-redacted {active} / {total} sensitive items',
+  redactionNone: 'No secrets, sensitive command args, or absolute paths detected',
+  redactionHint: 'Checked items stay redacted; uncheck any item to restore its original text before copying',
+  redactionCat: { secret: 'Secrets/tokens', command: 'Command args', path: 'Abs. paths' },
+  redactionExpand: 'Manage items',
+  redactionCollapse: 'Hide items',
+  redactionAllOn: 'Redact all',
+  redactionAllOff: 'Restore all',
+  setSources: 'Data sources (cross-surface)',
+  setSourcesHint: 'Independently include or exclude Desktop, IDE, and CLI sessions; disabling a surface never marks its sessions as deleted',
+  surfaceNames: { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' },
+  surfaceShort: { desktop: 'Desktop', ide: 'IDE', cli: 'CLI' },
+  sourceDetected: 'Detected · {n} sessions',
+  sourceExcluded: 'Off · {n} excluded',
+  sourceNotFound: 'Not detected',
+  sourceChipTip: '{name}: {status}\nClick to toggle inclusion in stats',
+  setHealth: 'Data health check',
+  healthRefresh: 'Recheck',
+  healthLoading: 'Checking local telemetry…',
+  healthStatus: { healthy: 'Healthy', attention: 'Attention', warning: 'Warning' },
+  healthAllGood: 'Sources, hook permissions, calibration sync, and cache all look healthy.',
+  healthRowCoverage: 'Session coverage',
+  healthRowHooks: 'Hooks & permissions',
+  healthRowModels: 'Model attribution',
+  healthRowCache: 'Cache & ledger',
+  healthCoverageVal: '{included} included · {excluded} excluded',
+  healthCoverageTip: 'By surface: {detail}\nUnreadable transcripts: {unreadable}',
+  healthHooksVal: '{covered}/{total} ({pct}%) · {files} timing files',
+  healthHooksTip: 'Latest hook event: {last}\n0600 permissions: {perms}',
+  healthHooksNoEvents: 'none yet',
+  healthPermsOk: 'all 0600',
+  healthPermsMigrated: 'all 0600 (auto-migrated {n} legacy files)',
+  healthPermsWarn: '{n} files not 0600',
+  healthModelsVal: 'Explicit {explicit}% · inferred {inferred}% · unknown {unknown}%',
+  healthModelsTip: '{steps} total model calls\nCross-session calibration: {models} model families ({sync})',
+  healthSyncOn: 'synced to hooks',
+  healthSyncOff: 'not synced',
+  healthCacheVal: 'v{ver} · {status} · {entries} active / {ledger} archived',
+  healthCacheTip: 'Cache file size: {size}',
+  healthCacheStatus: { ok: 'OK', missing: 'not created', upgraded: 'upgraded', corrupt: 'rebuilt' },
+  healthIssues: {
+    surface_excluded: '{count} sessions belong to disabled surfaces ({surfaces}) and are excluded from totals.',
+    unreadable_transcripts: '{count} transcript files could not be read or were empty.',
+    hooks_inactive: 'No hook timing files found; text-only TPS and 85% inline alerts are inactive.',
+    timing_permissions: '{count} timing files still have permissions other than 0600.',
+    high_inferred_ratio: '{pct}% of calls rely on inferred or unknown models, which may affect cost estimates.',
+    cache_corrupt: 'Usage cache was corrupt and has been rebuilt automatically.',
+    cache_upgraded: 'Usage cache upgraded to v{version} (per-hour model pricing & shared hook calibration).',
+  },
+});
+
+// v1.7: privacy mode, tiered alerts, daily budget, model performance comparison, context growth attribution, v1.6.1 hardening.
+Object.assign(zh, {
+  privacyMode: '隐私模式',
+  privacyModeOn: '隐私模式已开启（点击关闭）',
+  privacyModeOff: '开启隐私模式：一键隐藏标题、项目名、文件路径与敏感摘要',
+  privacyModeToggle: '隐私模式',
+  privacyModeHint: '一键隐藏会话标题、项目名、文件路径和工具标签，并锁定交接摘要强制全量脱敏，适合录屏或共享屏幕。',
+  handoffPrivacyLocked: '隐私模式已开启：敏感内容已强制保持脱敏，关闭隐私模式后方可逐项还原。',
+  handoffRestoring: '正在按需更新预览…',
+  handoffStaleReloaded: '会话已有新消息，已自动刷新脱敏预览，请重新确认要还原的条目。',
+  // tiered alerts
+  alertToggle: '智能分级压缩预警',
+  alertHint: '上下文达到设定的分级阈值时在聊天中提醒，并预测剩余可对话轮数（每压缩周期每档提醒一次）',
+  alertTiersLabel: '预警阈值（%）',
+  alertTiersHint: '逗号分隔的 1–5 个百分比（30–99），例如 70, 85, 95',
+  alertTierPresets: { default: '70 / 85 / 95', early: '60 / 75 / 90', late: '80 / 90 / 95' },
+  // daily budget
+  setBudget: '每日用量预算',
+  budgetToggle: '启用每日预算提醒',
+  budgetHint: '按 UTC+8 每日统计对照本地预算，达到预警线或超限时在面板和聊天中本地提醒',
+  budgetMetric: '预算指标',
+  budgetMetrics: { cost: '等效费用 (USD)', freshTokens: 'Fresh Token' },
+  budgetLimit: '每日上限',
+  budgetWarn: '预警线（%）',
+  budgetTodayTitle: '今日预算',
+  budgetRemaining: '剩余 {v}',
+  budgetOver: '已超出 {v}',
+  budgetStatus: { ok: '正常', warning: '接近上限', exceeded: '已超预算' },
+  // model performance comparison
+  modelPerfTitle: '模型性能对比',
+  modelPerfHint: '对比所选时间段内各模型的加权生成速率 (TPS)、中位响应耗时 (P50)、P95 延迟与提示词缓存命中率。',
+  perfCol: { model: '模型', tps: 'TPS', p50: '中位耗时', p95: 'P95 延迟', cache: '缓存命中', calls: '有效步' },
+  noModelPerf: '该时间段内暂无足够的有效计时样本',
+  perfRowTip: '{model}\n加权速率：{tps} tok/s · 有效采样 {measured}/{total} 步\n中位耗时：{p50} · P95 延迟：{p95}\n平均输出：{avgOut} · 缓存命中：{cache}%',
+  // context growth attribution
+  callsViews: { list: '调用明细', growth: '增长归因', tools: '工具排行' },
+  growthAttrTitle: '上下文增长归因',
+  growthAttrHint: '按轮次显示每次对话实际净增的上下文 Token（Δ），并归因至具体工具结果与消息类型。',
+  growthTopTools: '本周期最耗上下文的工具',
+  growthTurnsTitle: '每轮增长明细',
+  growthCol: { turn: '轮次', delta: '净增 Δ', after: '轮后上下文', calls: '调用', drivers: '主要消耗来源' },
+  growthCompactedTag: '含压缩',
+  growthNoTurns: '暂无可归因的轮次数据',
+  growthToolTip: '{name}\n本周期累计 ≈ {tokens}（占工具消耗 {share}%）\n调用 {calls} 次 · 均耗 ≈ {avg} · 失败 {errors}',
+  // v1.6.1 honest health additions
+  healthHooksPostVal: '安装后 {postCovered}/{postTotal}（{postPct}%）· 全部 {covered}/{total}',
+  healthCacheStatus: { ok: '正常', missing: '尚未生成', upgraded: '已自动升级', corrupt: '异常已重建', 'write-failed': '写入失败' },
+  healthIssues: {
+    surface_excluded: '有 {count} 个会话位于已关闭的客户端（{surfaces}），未计入当前统计。',
+    unreadable_transcripts: '发现 {count} 个无法读取或损坏的 transcript 文件。',
+    in_flight_transcripts: '有 {count} 个会话正在写入中，已暂留上次缓存数据，不会误归档。',
+    hooks_inactive: '未检测到 Hook 计时记录，纯文本回复速率与智能压缩预警将不可用。',
+    hooks_low_coverage: '安装 Hook 后的新会话计时覆盖率偏低：{covered}/{total}（{pct}%）。',
+    timing_permissions: '仍有 {count} 个计时文件权限非 0600。',
+    high_inferred_ratio: '{pct}% 的调用依赖模型推断或未识别，可能影响费用估算精度。',
+    cache_corrupt: '检测到缓存损坏并已自动重建。',
+    cache_write_failed: '缓存文件写入失败，请检查 plugin_data 目录权限或磁盘空间。',
+    calibration_unsynced: 'calibration.json 尚未落盘同步，Hook 与面板容量校准可能不一致。',
+    cache_upgraded: '缓存已自动升级至 v{version}（含按小时分模型计费、模型性能样本与独立校准文件）。',
+  },
+  setUiStyle: '界面风格',
+  setUiStyleHint: '「仪表版」为无边框刻度仪表设计；「经典」保留原版 Material 卡片与环形图布局。',
+  uiStyles: { paper: '仪表版', classic: '经典' },
+  toolActions: {
+    edit: '编辑文件',
+    write: '写入文件',
+    read: '读取文件',
+    terminal: '运行命令',
+    search: '搜索代码',
+    list: '查看目录',
+    web: '搜索网页',
+    subagent: '调用子代理',
+    message: '发送消息',
+    board: '查看协作板',
+    swarm: '协同调度',
+    task: '管理任务',
+    schedule: '定时任务',
+    ask: '询问确认',
+    progress: '更新进度',
+    workflow: '执行工作流',
+    marketplace: '搜索插件',
+    mcp: '调用 MCP',
+    browser: '浏览器操作',
+    docs: '查阅文档',
+    reply: '模型回复',
+    tool: '调用工具',
+  },
+  moreDetails: '构成与深度诊断',
+  hideDetails: '收起',
+  expandDetails: '展开',
+  viewInCalls: '在调用明细中查看',
+  nowLabel: '现在',
+  avgSpeedInline: '会话平均 {avg}',
+  deltaThisTurn: '本轮 {delta}',
+  recentStepDetail: '第 {step} 次调用 · {model}',
+  recentOutputInline: '输出 {out}',
+  recentContextInline: '上下文 {ctx}',
+  recentFailedInline: '失败：{tools}',
+});
+
+Object.assign(en, {
+  privacyMode: 'Privacy mode',
+  privacyModeOn: 'Privacy mode is ON (click to turn off)',
+  privacyModeOff: 'Enable Privacy mode: hide titles, project names, file paths, and lock handoff redaction',
+  privacyModeToggle: 'Privacy mode',
+  privacyModeHint: 'Hide conversation titles, project names, file paths, and tool labels, and lock handoff redaction for screen sharing.',
+  handoffPrivacyLocked: 'Privacy mode is active: sensitive items stay locked as redacted until Privacy mode is turned off.',
+  handoffRestoring: 'Updating preview on demand…',
+  handoffStaleReloaded: 'Conversation updated; reloaded a fresh redacted brief. Re-select items if needed.',
+  alertToggle: 'Smart tiered alerts',
+  alertHint: 'Warn in chat at each configured threshold with predicted remaining turns (once per tier per compaction cycle)',
+  alertTiersLabel: 'Alert tiers (%)',
+  alertTiersHint: '1–5 comma-separated percentages (30–99), e.g. 70, 85, 95',
+  alertTierPresets: { default: '70 / 85 / 95', early: '60 / 75 / 90', late: '80 / 90 / 95' },
+  setBudget: 'Daily usage budget',
+  budgetToggle: 'Enable daily budget reminder',
+  budgetHint: 'Track today\'s UTC+8 usage against a local limit and warn in the dashboard and chat when nearing or exceeding it',
+  budgetMetric: 'Budget metric',
+  budgetMetrics: { cost: 'Est. cost (USD)', freshTokens: 'Fresh tokens' },
+  budgetLimit: 'Daily limit',
+  budgetWarn: 'Warn at (%)',
+  budgetTodayTitle: 'Today\'s budget',
+  budgetRemaining: '{v} left',
+  budgetOver: '{v} over',
+  budgetStatus: { ok: 'On track', warning: 'Nearing limit', exceeded: 'Over budget' },
+  modelPerfTitle: 'Model performance comparison',
+  modelPerfHint: 'Compare weighted output TPS, median latency (P50), P95 latency, and cache hit rate across models in this range.',
+  perfCol: { model: 'Model', tps: 'TPS', p50: 'Median', p95: 'P95', cache: 'Cache hit', calls: 'Measured' },
+  noModelPerf: 'Not enough measured timing samples in this range yet',
+  perfRowTip: '{model}\nWeighted speed: {tps} tok/s · {measured}/{total} measured steps\nMedian latency: {p50} · P95 latency: {p95}\nAvg output: {avgOut} · Cache hit: {cache}%',
+  callsViews: { list: 'Calls', growth: 'Growth', tools: 'Tools' },
+  growthAttrTitle: 'Context growth attribution',
+  growthAttrHint: 'Measured context token delta (+Δ) per user turn, attributed to tool outputs and message categories.',
+  growthTopTools: 'Top context-consuming tools (this cycle)',
+  growthTurnsTitle: 'Per-turn context growth',
+  growthCol: { turn: 'Turn', delta: 'Delta Δ', after: 'Context', calls: 'Calls', drivers: 'Top contributors' },
+  growthCompactedTag: 'compacted',
+  growthNoTurns: 'No turn growth data yet',
+  growthToolTip: '{name}\nCurrent cycle ≈ {tokens} ({share}% of tool growth)\n{calls} calls · avg ≈ {avg} · {errors} failed',
+  healthHooksPostVal: 'Post-install {postCovered}/{postTotal} ({postPct}%) · all {covered}/{total}',
+  healthCacheStatus: { ok: 'OK', missing: 'not created', upgraded: 'upgraded', corrupt: 'rebuilt', 'write-failed': 'write failed' },
+  healthIssues: {
+    surface_excluded: '{count} sessions belong to disabled surfaces ({surfaces}) and are excluded from totals.',
+    unreadable_transcripts: '{count} transcript files could not be read or were corrupt.',
+    in_flight_transcripts: '{count} sessions are currently being written; retained previous cache snapshot without archiving.',
+    hooks_inactive: 'No hook timing files found; text-only TPS and smart compaction alerts are inactive.',
+    hooks_low_coverage: 'Post-install hook coverage is low: {covered}/{total} ({pct}%).',
+    timing_permissions: '{count} timing files still have permissions other than 0600.',
+    high_inferred_ratio: '{pct}% of calls rely on inferred or unknown models, which may affect cost estimates.',
+    cache_corrupt: 'Usage cache was corrupt and has been rebuilt automatically.',
+    cache_write_failed: 'Failed to persist usage-cache.json; check plugin_data permissions or disk space.',
+    calibration_unsynced: 'calibration.json is not persisted on disk; hook and dashboard calibration may diverge.',
+    cache_upgraded: 'Usage cache upgraded to v{version} (hourly model pricing, model perf & standalone calibration.json).',
+  },
+  setUiStyle: 'Interface style',
+  setUiStyleHint: 'Gauge uses the borderless dial layout; Classic preserves the original Material card & ring layout.',
+  uiStyles: { paper: 'Gauge', classic: 'Classic' },
+  toolActions: {
+    edit: 'Edit file',
+    write: 'Write file',
+    read: 'Read file',
+    terminal: 'Run command',
+    search: 'Search code',
+    list: 'List directory',
+    web: 'Web search',
+    subagent: 'Run subagent',
+    message: 'Send message',
+    board: 'Read board',
+    swarm: 'Swarm sync',
+    task: 'Manage task',
+    schedule: 'Schedule task',
+    ask: 'Ask user',
+    progress: 'Update progress',
+    workflow: 'Run workflow',
+    marketplace: 'Search plugins',
+    mcp: 'Call MCP',
+    browser: 'Browser action',
+    docs: 'Read docs',
+    reply: 'Model reply',
+    tool: 'Tool call',
+  },
+  moreDetails: 'Composition & diagnostics',
+  hideDetails: 'Hide',
+  expandDetails: 'Expand',
+  viewInCalls: 'Inspect in Calls',
+  nowLabel: 'Now',
+  avgSpeedInline: 'Session avg {avg}',
+  deltaThisTurn: 'This turn {delta}',
+  recentStepDetail: 'Call #{step} · {model}',
+  recentOutputInline: 'Out {out}',
+  recentContextInline: 'Context {ctx}',
+  recentFailedInline: 'Failed: {tools}',
+});
+
 const DICTIONARIES = { 'zh-CN': zh, en };
 
 function setLocale(next) {
@@ -850,6 +1197,11 @@ function displayModel(name) {
   return name;
 }
 
+// An already running older sidecar may only send the combined error count.
+function toolFailureCount(step) {
+  return step.toolFailureCount ?? (step.toolCount || step.tools?.length ? step.toolErrors || 0 : 0);
+}
+
 function shortModel(name) {
   return displayModel(name).replace(/\s*\((?:XHigh|High|Medium|Low|Minimal|Max|Thinking|Default)\)$/i, '');
 }
@@ -931,7 +1283,7 @@ function paletteColor(label, index = null) {
   return `var(--p${(idx % n) + 1})`;
 }
 
-  return { AGENT_MODEL_LABEL, CURRENCY_CODES, defaultRate, configureNumbers, formatTokens, formatCapacity, formatAxisTokens, formatUsd, formatPercent, formatDuration, formatMs, formatClock, formatRelative, displayModel, shortModel, el, clear, $, mount, cssVar, CATEGORY_COLORS, paletteColor };
+  return { AGENT_MODEL_LABEL, CURRENCY_CODES, defaultRate, configureNumbers, formatTokens, formatCapacity, formatAxisTokens, formatUsd, formatPercent, formatDuration, formatMs, formatClock, formatRelative, displayModel, toolFailureCount, shortModel, el, clear, $, mount, cssVar, CATEGORY_COLORS, paletteColor };
   })();
   // --- charts.js
   __m["charts.js"] = (() => {
@@ -975,12 +1327,49 @@ const MD_PATHS = {
   chevronRight: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
   star: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
   subagent: 'M19 15l-6 6-1.42-1.42L15.17 16H4V4h2v10h9.17l-3.59-3.58L13 9l6 6z',
+  shield: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
+  check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  refresh: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+  eyeOff: 'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z',
+  speed: 'M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z',
+  budget: 'M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z',
 };
 
 function mdIcon(name, size = 14) {
   const d = MD_PATHS[name];
   if (!d) return null;
   return svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'currentColor', class: 'md-icon', 'aria-hidden': 'true' }, svg('path', { d }));
+}
+
+// Thin-stroke Linear / macOS icon paths for the Paper Gauge style.
+const STROKE_PATHS = {
+  edit: 'm4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1ZM14 6l4 4',
+  file: 'M13 3H5v18h14V9ZM13 3v6h6M8 13h8M8 17h5',
+  terminal: 'M4 5l7 7-7 7M13 19h7',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  spark: 'M12 3l2.1 5.6L20 11l-5.9 2.4L12 19l-2.1-5.6L4 11l5.9-2.4Z',
+  error: 'M12 9v4M12 16.5h.01M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z',
+  tool: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z',
+  down: 'm6 9 6 6 6-6',
+  right: 'm9 6 6 6-6 6',
+};
+
+function strokeIcon(name, size = 15, cls = 'ic') {
+  const d = STROKE_PATHS[name];
+  if (!d) return null;
+  return svg('svg', {
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.75,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    class: cls,
+    'aria-hidden': 'true',
+  }, svg('path', { d }));
 }
 
 // ------------------------------------------------------------------ tooltip
@@ -1027,10 +1416,8 @@ function hideTip() {
   tipNode?.classList.remove('show');
 }
 
-// ------------------------------------------------------------------ ring gauge
-
 /**
- * Donut gauge. `percent` may exceed 100 (overflow is drawn as a full ring in the crit color).
+ * Classic v1.7.1 donut gauge. `percent` may exceed 100 (overflow draws a full ring in crit color).
  */
 function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8, center = '', sub = '' }) {
   const r = (size - stroke) / 2;
@@ -1039,7 +1426,6 @@ function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8, cente
   const color = { healthy: 'var(--ok)', elevated: 'var(--warn)', high: 'var(--crit)', overflow: 'var(--crit)' }[pressure] || 'var(--accent)';
   const node = svg('svg', { width: size, height: size, viewBox: `0 0 ${size} ${size}`, class: 'ring', role: 'img' },
     svg('circle', { cx: size / 2, cy: size / 2, r, fill: 'none', stroke: 'var(--track)', 'stroke-width': stroke }),
-    // 65% / 80% threshold markers on the track underneath the arc (no notches cut out of the arc)
     ...[65, 80].map((p) => {
       const a = (p / 100) * 2 * Math.PI - Math.PI / 2;
       const r1 = r - stroke / 2;
@@ -1072,6 +1458,127 @@ function ring({ percent = 0, pressure = 'healthy', size = 112, stroke = 8, cente
     node.appendChild(subText);
   }
   return node;
+}
+
+// The pointer follows the exact fill. Only the arc is clamped for over-capacity calls.
+function capacityDial(percent) {
+  const fraction = Math.min(100, Math.max(0, percent)) / 100;
+  const point = (position, radius) => {
+    const angle = (139 + position * 262) * Math.PI / 180;
+    return [85 + radius * Math.cos(angle), 80 + radius * Math.sin(angle)];
+  };
+  const count = 61;
+  const ticks = Array.from({ length: count }, (_, index) => {
+    const pos = index / (count - 1);
+    const on = index < Math.round(fraction * count);
+    const [x1, y1] = point(pos, 59);
+    const [x2, y2] = point(pos, 74);
+    return svg('line', {
+      x1, x2, y1, y2, stroke: on ? 'var(--dial-ink)' : 'var(--dial-track)',
+      opacity: on ? 0.62 + 0.38 * pos / fraction : 1,
+    });
+  });
+  const pointer = [point(fraction, 54), point(fraction - 0.019, 47), point(fraction + 0.019, 47)];
+  return svg('svg', { viewBox: '0 0 170 136', 'aria-hidden': 'true' },
+    svg('g', { 'stroke-linecap': 'round', 'stroke-width': 3.5 }, ticks),
+    svg('polygon', { points: pointer.join(' '), fill: 'var(--dial-pointer, var(--dial-ink))' }));
+}
+
+let sparkUid = 0;
+
+/**
+ * Clean borderless area sparkline for Paper Gauge mode: vertical gradient fill, dashed guides,
+ * single glowing terminal dot, and interactive column hover hits with floating tooltips.
+ */
+function sparkChart(points, { color = 'var(--dial)', height = 84, endLabel = null } = {}) {
+  const wrap = el('div.spark-wrap');
+  if (!points?.length) return wrap;
+  const w = 360;
+  const h = 84;
+  const padL = 2;
+  const padR = 7;
+  const padT = 8;
+  const padB = 4;
+  const plotH = h - padT - padB;
+  const vals = points.map((p) => p.value);
+  const maxV = Math.max(...vals);
+  const minV = Math.min(...vals);
+  const span = maxV - minV;
+  const lo = span > 0 ? Math.max(0, minV - span * 0.18) : Math.max(0, minV * 0.8);
+  const hi = span > 0 ? maxV + span * 0.1 : Math.max(1, maxV * 1.15);
+  const xOf = (i) => (points.length === 1 ? w - padR : padL + ((w - padL - padR) * i) / (points.length - 1));
+  const yOf = (v) => padT + plotH - ((v - lo) / Math.max(1e-6, hi - lo)) * plotH;
+
+  const coords = points.map((p, i) => [xOf(i), yOf(p.value)]);
+  const lineD = coords.length === 1
+    ? `M${padL},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)}`
+    : `M${coords.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' L')}`;
+  const areaD = coords.length === 1
+    ? `M${padL},${h - 2} L${padL},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${coords[0][1].toFixed(2)} L${coords[0][0].toFixed(2)},${h - 2} Z`
+    : `${lineD} L${coords[coords.length - 1][0].toFixed(2)},${h - 2} L${coords[0][0].toFixed(2)},${h - 2} Z`;
+
+  const gid = `spark-fill-${++sparkUid}`;
+  const grad = svg('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 },
+    svg('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': 0.22 }),
+    svg('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': 0.01 }));
+  const guides = [13, 45, 77].map((y) => svg('path', {
+    d: `M0 ${y}H${w}`,
+    stroke: 'var(--rule, var(--line))',
+    'stroke-width': 1,
+    'stroke-dasharray': '3 4',
+    'vector-effect': 'non-scaling-stroke',
+  }));
+  const chartSvg = svg('svg', {
+    viewBox: `0 0 ${w} ${h}`,
+    preserveAspectRatio: 'none',
+    class: 'spark-svg',
+    style: `height:${height}px`,
+  },
+  svg('defs', {}, grad),
+  ...guides,
+  svg('path', { d: areaD, fill: `url(#${gid})` }),
+  svg('path', {
+    d: lineD,
+    fill: 'none',
+    stroke: color,
+    'stroke-width': 2.1,
+    'vector-effect': 'non-scaling-stroke',
+    'stroke-linejoin': 'round',
+    'stroke-linecap': 'round',
+  }));
+
+  const end = coords[coords.length - 1];
+  const dot = el('i.spark-end', {
+    style: {
+      background: color,
+      left: `${(end[0] / w) * 100}%`,
+      top: `${(end[1] / h) * 100}%`,
+      boxShadow: `0 0 0 4px color-mix(in srgb, ${color} 18%, transparent)`,
+    },
+  });
+
+  const hits = el('span.spark-hits',
+    ...points.map((p) => {
+      const slot = el('i', { 'aria-hidden': 'true' });
+      if (p.tip) attachTip(slot, p.tip);
+      return slot;
+    }));
+
+  const plot = el('div.spark-plot', chartSvg, dot, hits);
+  wrap.appendChild(plot);
+
+  const labels = [];
+  if (points.length === 1) {
+    labels.push(points[0].label || '');
+  } else if (points.length <= 5) {
+    labels.push(points[0].label || '', endLabel || points[points.length - 1].label || '');
+  } else {
+    const i1 = Math.round((points.length - 1) / 3);
+    const i2 = Math.round(((points.length - 1) * 2) / 3);
+    labels.push(points[0].label || '', points[i1].label || '', points[i2].label || '', endLabel || points[points.length - 1].label || '');
+  }
+  wrap.appendChild(el('div.spark-axis', ...labels.map((lbl) => el('span', lbl))));
+  return wrap;
 }
 
 // ------------------------------------------------------------------ segmented bar
@@ -1396,7 +1903,7 @@ function growthChart(points, { width = 360, height = 140, fmt = String, capacity
   return root;
 }
 
-  return { svg, mdIcon, attachTip, hideTip, ring, segBar, lineChart, stackedBars, heatmap, waffle, growthChart };
+  return { svg, mdIcon, strokeIcon, attachTip, hideTip, ring, capacityDial, sparkChart, segBar, lineChart, stackedBars, heatmap, waffle, growthChart };
   })();
   // --- export.js
   __m["export.js"] = (() => {
@@ -1528,8 +2035,12 @@ function modalShell(title, body, status, titleTip = null) {
   return backdrop;
 }
 
-/** Handoff brief: generated on demand by the sidecar from the local transcript, never stored. */
-async function openHandoff({ state, getJson }) {
+/**
+ * Handoff brief: generated on demand by the sidecar, auto-redacted by default.
+ * Default GET receives NO raw secrets; unchecking an item requests selective restoration
+ * via authenticated `POST /api/handoff` (blocked while Privacy Mode is enabled).
+ */
+async function openHandoff({ state, getJson, postJson }) {
   document.querySelector('.modal-backdrop')?.remove();
   const convId = state.metrics?.conversationId;
   const status = el('div.export-status', { role: 'status' });
@@ -1545,14 +2056,165 @@ async function openHandoff({ state, getJson }) {
     body.replaceChildren(el('p.hint', t('handoffFailed')));
     return;
   }
+
+  let baseRedactedMarkdown = data.markdown;
+  let currentRevision = data.revision || null;
+  const privacyLocked = Boolean(data.privacyLocked);
+  let items = Array.isArray(data.redaction?.items) ? data.redaction.items : [];
+  const disabledIds = new Set();
+  let expanded = false;
+  let requestSeq = 0;
+
   const area = el('textarea.export-text.handoff-area', { readonly: true, spellcheck: 'false' });
-  area.value = data.markdown;
+  area.value = baseRedactedMarkdown;
+
+  const redactBox = el('div.redact-box');
+  const catLabels = t('redactionCat');
+  const categories = ['secret', 'command', 'path'];
+
+  const renderRedactionBar = () => {
+    if (!items.length) {
+      redactBox.className = 'redact-box redact-clean';
+      redactBox.replaceChildren(
+        el('div.redact-head',
+          el('span.redact-title', mdIcon('check', 15), t('redactionNone'))),
+      );
+      return;
+    }
+
+    let activeOccurrences = 0;
+    const totalOccurrences = items.reduce((a, it) => a + (it.count || 1), 0);
+    for (const it of items) {
+      if (!disabledIds.has(it.id)) activeOccurrences += (it.count || 1);
+    }
+
+    const head = el('div.redact-head',
+      el('span.redact-title.has-tip', mdIcon('shield', 15), fmt('redactionSummary', { active: activeOccurrences, total: totalOccurrences })),
+      privacyLocked
+        ? el('span.redact-locked', mdIcon('eyeOff', 13), t('privacyMode'))
+        : el('div.redact-controls',
+          expanded ? el('button.mini-btn.mini-btn-text', {
+            type: 'button',
+            onclick: () => {
+              if (disabledIds.size === 0) items.forEach((it) => disabledIds.add(it.id));
+              else disabledIds.clear();
+              syncPreview();
+            },
+          }, disabledIds.size === 0 ? t('redactionAllOff') : t('redactionAllOn')) : null,
+          el('button.mini-btn', {
+            type: 'button',
+            onclick: () => { expanded = !expanded; renderRedactionBar(); },
+          }, expanded ? t('redactionCollapse') : t('redactionExpand')),
+        ),
+    );
+    attachTip(head.firstChild, privacyLocked ? t('handoffPrivacyLocked') : t('redactionHint'));
+
+    if (privacyLocked) {
+      redactBox.className = 'redact-box';
+      redactBox.replaceChildren(head, el('div.muted.small', t('handoffPrivacyLocked')));
+      return;
+    }
+
+    const catChips = categories
+      .map((cat) => {
+        const catItems = items.filter((it) => it.category === cat);
+        if (!catItems.length) return null;
+        const activeInCat = catItems.filter((it) => !disabledIds.has(it.id)).length;
+        const allOn = activeInCat === catItems.length;
+        const count = catItems.reduce((a, it) => a + (it.count || 1), 0);
+        return el(`button.filter-chip.filter-chip-sm${activeInCat > 0 ? '.active' : ''}`, {
+          type: 'button',
+          onclick: () => {
+            for (const it of catItems) {
+              if (allOn) disabledIds.add(it.id);
+              else disabledIds.delete(it.id);
+            }
+            syncPreview();
+          },
+        }, catLabels[cat] || cat, el('span.count', String(count)));
+      })
+      .filter(Boolean);
+
+    const listNode = expanded
+      ? el('div.redact-list',
+        ...items.map((it) => {
+          const checked = !disabledIds.has(it.id);
+          return el(`label.redact-item${checked ? '' : '.restored'}`,
+            el('input', {
+              type: 'checkbox',
+              checked,
+              onchange: (e) => {
+                if (e.target.checked) disabledIds.delete(it.id);
+                else disabledIds.add(it.id);
+                syncPreview();
+              },
+            }),
+            el(`span.redact-cat.cat-${it.category}`, catLabels[it.category] || it.category),
+            el('span.redact-preview.mono', it.preview),
+            el('span.redact-arrow', '→'),
+            el('span.redact-repl.mono', it.replacement),
+            it.count > 1 ? el('span.muted.small.num', `×${it.count}`) : null,
+          );
+        }),
+      )
+      : null;
+
+    redactBox.className = 'redact-box';
+    redactBox.replaceChildren(
+      head,
+      catChips.length ? el('div.chip-group', ...catChips) : null,
+      listNode,
+    );
+  };
+
+  const syncPreview = async () => {
+    // Always advance sequence BEFORE returning early so late responses can NEVER overwrite a re-redacted preview.
+    const seq = ++requestSeq;
+    renderRedactionBar();
+    if (disabledIds.size === 0 || !postJson) {
+      area.value = baseRedactedMarkdown;
+      status.textContent = '';
+      return;
+    }
+    status.textContent = t('handoffRestoring');
+    const updated = await postJson('/api/handoff', {
+      conversationId: convId,
+      revision: currentRevision,
+      restoreIds: [...disabledIds],
+    });
+    if (seq !== requestSeq || disabledIds.size === 0) return;
+    if (updated?.error === 'handoff_stale') {
+      // Conversation changed since the modal opened; reload fresh redacted brief and reset selections.
+      const fresh = await getJson(`/api/handoff?conversationId=${encodeURIComponent(convId)}`);
+      if (seq !== requestSeq) return;
+      if (fresh?.markdown) {
+        baseRedactedMarkdown = fresh.markdown;
+        currentRevision = fresh.revision || null;
+        items = Array.isArray(fresh.redaction?.items) ? fresh.redaction.items : [];
+        disabledIds.clear();
+        area.value = baseRedactedMarkdown;
+        renderRedactionBar();
+        status.textContent = t('handoffStaleReloaded');
+      }
+      return;
+    }
+    if (updated?.markdown) {
+      area.value = updated.markdown;
+      status.textContent = '';
+    } else {
+      status.textContent = t('handoffFailed');
+    }
+  };
+
+  renderRedactionBar();
+
   const name = `handoff-${convId.slice(0, 8)}-${stamp()}.md`;
   body.replaceChildren(
+    redactBox,
     area,
     el('div.modal-actions',
-      el('button.btn', { type: 'button', onclick: () => download(name, data.markdown, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
-      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(data.markdown, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
+      el('button.btn', { type: 'button', onclick: () => download(name, area.value, body, status, 'text/markdown;charset=utf-8') }, mdIcon('download', 15), t('handoffDownload')),
+      el('button.btn.btn-primary', { type: 'button', onclick: () => copyText(area.value, body, status) }, mdIcon('copy', 15), t('handoffCopy'))),
   );
 }
 
@@ -1592,10 +2254,11 @@ async function openExport({ state, getJson, onHandoff }) {
   })();
   // --- view-overview.js
   __m["view-overview.js"] = (() => {
-// Overview tab: context ring, stat tiles, composition, subagents, speed trend.
+// Overview tab: dual-mode renderer supporting Paper Gauge (borderless warm paper dial)
+// and Classic v1.7.1 (Material Design 2 donut ring + 4-column scorecard).
 const { t, fmt } = __m["i18n.js"];
-const { CATEGORY_COLORS, displayModel, el, formatCapacity, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
-const { attachTip, lineChart, mdIcon, ring, segBar, waffle } = __m["charts.js"];
+const { CATEGORY_COLORS, displayModel, el, formatCapacity, formatClock, formatDuration, formatPercent, formatRelative, formatTokens, formatUsd, mount, shortModel, toolFailureCount } = __m["format.js"];
+const { attachTip, capacityDial, lineChart, mdIcon, ring, segBar, sparkChart, strokeIcon, waffle } = __m["charts.js"];
 const SOURCE_KEYS = {
   'checkpoint-calibrated': 'srcCheckpoint',
   'effective-model': 'srcEffective',
@@ -1626,9 +2289,9 @@ function legendItem(color, label, value, tip) {
   return node;
 }
 
-// ------------------------------------------------------------------ hero
+// ------------------------------------------------------------------ shared helpers
 
-function heroAlert(data) {
+function heroAlert(data, { showCompacted = true } = {}) {
   const ctx = data.context || {};
   if (ctx.switchPending && ctx.overCapacity) {
     return el('div.banner.banner-crit', fmt('alertSwitchOver', {
@@ -1636,7 +2299,7 @@ function heroAlert(data) {
     }));
   }
   if (ctx.switchPending) return el('div.banner', t('alertSwitch'));
-  if (ctx.justCompacted) return el('div.banner', t('alertCompacted'));
+  if (ctx.justCompacted) return showCompacted ? el('div.banner', t('alertCompacted')) : null;
   if (ctx.lastStepCacheBust) {
     return el('div.banner.banner-warn', mdIcon('bolt', 15), t('bust')[ctx.lastStepCacheBust] || ctx.lastStepCacheBust);
   }
@@ -1648,7 +2311,7 @@ function forecastTip(data) {
   const ctx = data.context || {};
   if (ctx.switchPending || ctx.justCompacted || data.conversationKind === 'agent') return null;
   const capN = (n) => (n > 99 ? '99+' : String(n));
-  const { stepsRemaining: steps, turnsRemaining: turns } = f;
+  const { stepsRemaining: steps = null, turnsRemaining: turns = null } = f;
   if (steps === null && turns === null) return null;
   let text;
   if (turns !== null && turns >= 1) {
@@ -1666,7 +2329,289 @@ function forecastTip(data) {
   return `${text}\n${pace}`;
 }
 
-function renderHandoffButton(data, ctx) {
+function formatTtlLine(cache) {
+  if (!cache?.lastCallAtMs) return '';
+  const idle = Date.now() - cache.lastCallAtMs;
+  const left = (cache.ttlMs || 300000) - idle;
+  if (left <= 0) return fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
+  if (left <= 60_000) return fmt('ttlExpiring', { left: formatClock(left) });
+  return fmt('ttlWarm', { left: formatClock(left) });
+}
+
+function capacityForecast(data) {
+  const ctx = data.context || {};
+  if (ctx.switchPending || ctx.justCompacted || data.conversationKind === 'agent') return null;
+  const { turnsRemaining, stepsRemaining } = data.forecast || {};
+  const byTurn = Number.isFinite(turnsRemaining);
+  const count = byTurn ? turnsRemaining : stepsRemaining;
+  if (!Number.isFinite(count)) return null;
+  if (count <= 0) return { text: t(byTurn ? 'nextTurn' : 'nextCall') };
+  return { text: count > 99 ? '99+' : String(count), unit: t(byTurn ? 'turnsLeft' : 'callsLeft') };
+}
+
+// Count failed tool results, not just affected rows. Use the same rows as the Calls filter.
+function callFailures(steps = []) {
+  let total = 0;
+  let current = 0;
+  let tools = 0;
+  const lastTurn = steps.at(-1)?.turnIndex;
+  for (const step of steps) {
+    if (!(step.toolErrors > 0)) continue;
+    total += step.toolErrors;
+    if (lastTurn != null && step.turnIndex === lastTurn) current += step.toolErrors;
+    tools += toolFailureCount(step);
+  }
+  return { total, current, tools };
+}
+
+/** Live prompt-cache TTL hook (TTL updates dynamically inside tooltips). */
+function tickOverview() {}
+
+// ------------------------------------------------------------------ shared diagnostic blocks
+
+function renderWindowDetails(data) {
+  const ctx = data.context || {};
+  const model = data.model || {};
+  const cap = ctx.totalTokens || 0;
+  const srcKey = SOURCE_KEYS[model.capacitySource] || SOURCE_KEYS.default;
+  const source = el('span.has-tip', `${t(srcKey)} ${formatCapacity(cap)}`);
+  attachTip(source, `${t(`${srcKey}Tip`)}\n(${cap.toLocaleString('en-US')} tokens)`);
+  const spec = model.providerCapacityLabel && model.providerCapacityTokens !== cap
+    ? el('span.has-tip', `${t('spec')} ${model.providerCapacityLabel}`) : null;
+  if (spec) attachTip(spec, t('specTip'));
+  const parts = [
+    { key: 'cached', value: ctx.cachedTokens || 0, color: 'var(--c-cached)' },
+    { key: 'fresh', value: ctx.uncachedTokens || 0, color: 'var(--c-fresh)' },
+    { key: 'stepOut', value: ctx.outputTokensLastStep || 0, color: 'var(--c-output)' },
+  ].map((p) => ({ ...p, tip: `${t(p.key)}: ${formatTokens(p.value)}\n${t(`${p.key}Tip`)}` }));
+  const comp = data.compaction || {};
+  const sub = data.subagents || {};
+  const info = [
+    comp.count ? fmt('compSub', { auto: comp.autoCount || 0, manual: comp.manualCount || 0 }) : t('noCompaction'),
+    comp.lastAutoTriggerTokens ? fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) }) : '',
+    sub.count > 0 ? fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) }) : '',
+  ].filter(Boolean).join(' · ');
+  return card(t('windowDetails'), { right: el('span.muted.small', `${t('compactions')} · ${comp.count || 0}`) },
+    el('div.window-meta', source, spec), segBar(parts, cap, { height: 6, marker: 80 }),
+    el('div.legend', parts.map((p) => legendItem(p.color, t(p.key), formatTokens(p.value), p.tip))),
+    el('p.hint', info));
+}
+
+function renderComposition(data, ctx) {
+  const comp = data.composition;
+  if (!comp || !comp.items?.length) return null;
+  const view = ctx.state.view.overview.compView;
+  const labels = t('cat');
+  const items = comp.items
+    .filter((it) => it.tokens > 0)
+    .sort((a, b) => b.tokens - a.tokens)
+    .map((it) => ({
+      ...it,
+      color: CATEGORY_COLORS[it.key] || 'var(--muted-fg)',
+      label: labels[it.key] || it.key,
+      tip: `${labels[it.key] || it.key}: ${formatTokens(it.tokens)} (${it.percent}%)\n${t('catTip')[it.key] || ''}`,
+    }));
+
+  const toggle = el('div.seg-control.seg-sm',
+    ...['bar', 'grid'].map((v) => el(`button.seg-btn${view === v ? '.active' : ''}`, {
+      type: 'button', onclick: () => ctx.actions.setView('overview', { compView: v }),
+    }, t(v === 'bar' ? 'viewBar' : 'viewGrid'))));
+
+  const visual = view === 'grid'
+    ? waffle(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })))
+    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 9 });
+
+  const max = Math.max(...items.map((it) => it.tokens), 1);
+  const list = el('div.rank-list',
+    ...items.map((it) => {
+      const row = el('div.rank-row',
+        el('i.swatch', { style: { background: it.color } }),
+        el('span.rank-name', it.label),
+        el('span.rank-bar', el('span.rank-fill', { style: { width: `${(it.tokens / max) * 100}%`, background: it.color } })),
+        el('span.rank-val.num', formatTokens(it.tokens)),
+        el('span.rank-pct.num', `${it.percent.toFixed(1)}%`),
+      );
+      attachTip(row, it.tip);
+      return row;
+    }),
+  );
+
+  const residual = renderResidual(comp, data.contextSources);
+  return card(t('composition'), {
+    right: toggle,
+    tip: `${t('estimatedTip')}\n${comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))}`,
+  },
+  el('div.comp-visual', visual),
+  list,
+  residual);
+}
+
+const RESIDUAL_COLORS = {
+  rules: 'var(--p3)',
+  skills: 'var(--p4)',
+  mcp: 'var(--p6)',
+  systemPrompt: 'var(--c-residual)',
+};
+
+function renderResidual(comp, sources) {
+  const parts = comp.residual?.parts?.filter((p) => p.tokens > 0);
+  if (!parts?.length || !sources) return null;
+  const labels = t('res');
+  const tips = t('resTip');
+  const total = parts.reduce((a, p) => a + p.tokens, 0) || 1;
+  const tipFor = (key) => {
+    if (key === 'rules') return tips.rules.replace('{n}', String(sources.rules?.filter((r) => r.tokens > 0).length || 0));
+    if (key === 'skills') return tips.skills.replace('{n}', String(sources.skills?.count || 0));
+    if (key === 'mcp') {
+      return tips.mcp.replace('{servers}', String(sources.mcp?.servers?.length || 0))
+        .replace('{tools}', String(sources.mcp?.tools || 0))
+        .replace('{schema}', formatTokens(sources.mcp?.schemaTokens || 0));
+    }
+    return tips.systemPrompt;
+  };
+  return el('div.residual',
+    el('div.residual-bar', ...parts.map((p) => {
+      const seg = el('span.residual-seg', { style: { width: `${(p.tokens / total) * 100}%`, background: RESIDUAL_COLORS[p.key] } });
+      attachTip(seg, `${labels[p.key]}: ${formatTokens(p.tokens)}\n${tipFor(p.key)}`);
+      return seg;
+    })),
+    el('div.residual-list', ...parts.map((p) => {
+      const row = el('div.residual-row',
+        el('span.residual-branch', '↳'),
+        el('i.swatch', { style: { background: RESIDUAL_COLORS[p.key] } }),
+        el('span.residual-name', labels[p.key] || p.key),
+        el('span.rank-val.num', formatTokens(p.tokens)),
+      );
+      attachTip(row, `${labels[p.key]}: ${formatTokens(p.tokens)} (${((p.tokens / (comp.totalTokens || 1)) * 100).toFixed(1)}%)\n${tipFor(p.key)}`);
+      return row;
+    })),
+  );
+}
+
+/** Summary of the latest user turn from the per-call rows. */
+function summarizeTurn(steps, checkpoints = []) {
+  if (!steps?.length) return null;
+  const turnIndex = steps[steps.length - 1].turnIndex;
+  const rows = steps.filter((s) => s.turnIndex === turnIndex);
+  if (!rows.length) return null;
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  const prev = [...steps].reverse().find((s) => s.turnIndex < turnIndex && s.contextTokens > 0);
+  const compacted = checkpoints.some((c) => c.stepIndex > (prev?.stepIndex ?? first.stepIndex - 1) && c.stepIndex < last.stepIndex);
+  const base = prev?.contextTokens ?? first.promptTokens ?? 0;
+  const sum = (key) => rows.reduce((a, s) => a + (s[key] || 0), 0);
+  const endMs = last.createdAtMs ? last.createdAtMs + Math.round((last.elapsedSec || 0) * 1000) : 0;
+  const output = sum('outputTokens');
+  const thinking = sum('thinkingTokens');
+  return {
+    turnIndex,
+    calls: rows.length,
+    tools: sum('toolCount'),
+    errors: sum('toolErrors'),
+    busts: rows.filter((s) => s.cacheBust).length,
+    growth: compacted ? null : (last.contextTokens || 0) - base,
+    compacted,
+    output,
+    thinking,
+    thinkingPct: output > 0 ? Math.min(100, Math.round((thinking / output) * 100)) : 0,
+    cost: sum('estimatedCostUsd'),
+    elapsedSec: first.createdAtMs && endMs > first.createdAtMs ? (endMs - first.createdAtMs) / 1000 : null,
+  };
+}
+
+function renderTurn(data) {
+  const turn = summarizeTurn(data.steps, data.checkpoints);
+  if (!turn || data.context?.justCompacted) return null;
+  const running = data.sessionTotals?.activeStepStatus && /RUNNING|PENDING|GENERATING/i.test(data.sessionTotals.activeStepStatus);
+  const stat = (label, value, cls = '') => el(`div.turn-stat${cls}`, el('span.turn-label', label), el('span.turn-value.num', value));
+  const node = el('section.card.turn-card',
+    el('div.turn-head',
+      el('span.turn-title', `${t('turnTitle')} · ${fmt('turnN', { n: turn.turnIndex })}`),
+      running ? el('span.turn-live', t('turnRunning')) : null,
+      turn.errors ? el('span.chip.chip-crit', mdIcon('error', 13), fmt('failedBadge', { n: turn.errors })) : null,
+      turn.busts ? el('span.chip.chip-warn', mdIcon('bolt', 13), String(turn.busts)) : null),
+    el('div.turn-stats',
+      stat(t('turnCalls'), String(turn.calls)),
+      stat(t('turnTools'), String(turn.tools)),
+      stat(t('turnGrowth'), turn.compacted ? '↺' : `${turn.growth >= 0 ? '+' : ''}${formatTokens(turn.growth)}`, turn.growth > 30_000 ? '.turn-hot' : ''),
+      stat(t('turnOut'), formatTokens(turn.output)),
+      stat(t('turnTime'), turn.elapsedSec !== null ? formatDuration(turn.elapsedSec) : '--'),
+      stat(t('turnCost'), formatUsd(turn.cost)),
+    ),
+    turn.thinking > 0
+      ? el('div.turn-think', el('span.turn-think-bar', el('span', { style: { width: `${turn.thinkingPct}%` } })), el('span.muted.small', fmt('turnThinking', { pct: turn.thinkingPct })))
+      : null,
+  );
+  attachTip(node, `${fmt('turnTip', {
+    n: turn.turnIndex, calls: turn.calls, tools: turn.tools, errors: turn.errors, busts: turn.busts,
+    thinking: formatTokens(turn.thinking), pct: turn.thinkingPct,
+  })}${turn.compacted ? `\n${t('turnCompacted')}` : ''}\n${t('thinkingTip')}`);
+  return node;
+}
+
+const HOG_ICONS = { toolResult: 'build', user: 'person', assistant: 'spark', system: 'tune' };
+
+function renderHogs(data, ctx) {
+  const hogs = data.insights?.hogs || [];
+  if (!hogs.length) return null;
+  const kinds = t('hogKinds');
+  const max = Math.max(...hogs.map((h) => h.tokens), 1);
+  const rows = hogs.map((h) => {
+    const name = h.kind === 'toolResult' ? `${h.tool}${h.label ? ` · ${h.label}` : ''}` : kinds[h.kind] || h.kind;
+    const row = el('button.hog-row', {
+      type: 'button',
+      disabled: h.callStepIndex === null || h.callStepIndex === undefined,
+      onclick: () => (h.callStepIndex !== null && h.callStepIndex !== undefined ? ctx.actions.goToStep(h.callStepIndex) : null),
+    },
+    el('span.hog-icon', mdIcon(HOG_ICONS[h.kind] || 'tune', 14)),
+    el('span.hog-name', el('span.hog-title', name), el('span.hog-step.mono', `#${h.stepIndex ?? '-'}`)),
+    el('span.rank-bar', el('span.rank-fill', { style: { width: `${(h.tokens / max) * 100}%`, background: h.error ? 'var(--crit)' : 'var(--c-toolresult)' } })),
+    el('span.rank-val.num', formatTokens(h.tokens)),
+    el('span.rank-pct.num', `${h.percent.toFixed(1)}%`));
+    attachTip(row, fmt('hogTip', { step: h.stepIndex ?? '-', kind: kinds[h.kind] || h.kind, tokens: formatTokens(h.tokens), pct: h.percent }));
+    return row;
+  });
+  return card(t('hogsTitle'), {
+    right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })),
+    tip: t('hogsHint'),
+  }, el('div.hog-list', rows));
+}
+
+function renderSubagents(data, ctx) {
+  const members = data.subagents?.members || [];
+  if (!members.length) return null;
+  const totalCost = members.reduce((a, m) => a + (m.estimatedCostUsd || 0), 0) || 1;
+  const rows = members.map((m) => {
+    const share = ((m.estimatedCostUsd || 0) / totalCost) * 100;
+    const row = el('div.member',
+      el('div.member-main',
+        el('div.member-title',
+          el('span.member-model', shortModel(m.model)),
+          el('span.member-id.mono', m.conversationId.slice(0, 8)),
+        ),
+        el('div.member-meta',
+          `${fmt('callsCount', { n: m.stepCount || 0 })} · ${formatTokens(m.freshTokens || 0)} · ${formatUsd(m.estimatedCostUsd)} · ${formatRelative(m.updatedAtMs)}`),
+        el('div.member-bar', el('span', { style: { width: `${Math.max(2, share)}%` } })),
+      ),
+      el('div.member-actions',
+        el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.selectConversation(m.conversationId) }, t('inspect')),
+        ctx.actions.canOpenConversation()
+          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, mdIcon('open', 13))
+          : null,
+      ),
+    );
+    attachTip(row, fmt('memberTip', { pct: share.toFixed(0), ctx: formatTokens(m.contextUsedTokens || 0), cp: m.contextPercent ?? 0 }));
+    return row;
+  });
+  const sub = data.subagents || {};
+  return card(fmt('subagentsTitle', { n: members.length }), {
+    right: el('span.muted.small', `+${formatTokens(sub.freshTokens || 0)} · ${formatUsd(sub.estimatedCostUsd)}`),
+  }, el('div.member-list', rows));
+}
+
+// ------------------------------------------------------------------ Classic v1.7.1 overview
+
+function renderClassicHandoffButton(data, ctx) {
   if (!data.conversationId || data.conversationKind === 'agent') return null;
   const pct = data.context?.usedPercent || 0;
   const urgent = ['elevated', 'high', 'overflow'].includes(data.context?.pressure);
@@ -1684,7 +2629,7 @@ function metaItem(text, tip = null) {
   return node;
 }
 
-function renderHero(data, width, viewCtx) {
+function renderClassicHero(data, width, viewCtx) {
   const model = data.model || {};
   const ctx = data.context || {};
   const cap = Math.max(1, ctx.totalTokens || 1);
@@ -1758,7 +2703,7 @@ function renderHero(data, width, viewCtx) {
     { key: 'out', value: ctx.outputTokensLastStep || 0, color: 'var(--c-output)', tip: `${t('stepOut')}: ${formatTokens(ctx.outputTokensLastStep || 0)}\n${t('stepOutTip')}` },
   ];
 
-  return card(null, { cls: `hero pressure-${pressure}` },
+  return card(null, { cls: `hero-classic pressure-${pressure}` },
     main,
     el('div.hero-bar',
       segBar(parts, cap, { height: 6, marker: 80 }),
@@ -1766,16 +2711,14 @@ function renderHero(data, width, viewCtx) {
         el('div.legend',
           ...parts.map((p) => legendItem(p.color, t(p.key === 'cached' ? 'cached' : p.key === 'fresh' ? 'fresh' : 'stepOut'), formatTokens(p.value), p.tip)),
         ),
-        renderHandoffButton(data, viewCtx),
+        renderClassicHandoffButton(data, viewCtx),
       ),
     ),
     heroAlert(data),
   );
 }
 
-// ------------------------------------------------------------------ tiles
-
-function tile(label, value, unit, sub, extra = null, tip = null) {
+function classicTile(label, value, unit, sub, extra = null, tip = null) {
   const node = el('div.tile',
     el('div.tile-label', label),
     el('div.tile-value', el('span.num', value), unit ? el('span.unit', unit) : null),
@@ -1786,16 +2729,7 @@ function tile(label, value, unit, sub, extra = null, tip = null) {
   return node;
 }
 
-function formatTtlLine(cache) {
-  if (!cache?.lastCallAtMs) return '';
-  const idle = Date.now() - cache.lastCallAtMs;
-  const left = (cache.ttlMs || 300000) - idle;
-  if (left <= 0) return fmt('ttlCold', { idle: formatRelative(cache.lastCallAtMs) });
-  if (left <= 60_000) return fmt('ttlExpiring', { left: formatClock(left) });
-  return fmt('ttlWarm', { left: formatClock(left) });
-}
-
-function renderTiles(data) {
+function renderClassicTiles(data) {
   const tps = data.tps || {};
   const totals = data.sessionTotals || {};
   const cost = totals.cost || {};
@@ -1803,14 +2737,14 @@ function renderTiles(data) {
   const cache = data.cache || {};
   const fmtTps = (v) => (v !== null && v !== undefined ? v.toFixed(1) : '--');
 
-  const speed = tile(
+  const speed = classicTile(
     t('speed'), fmtTps(tps.recentTps), 'tok/s',
     fmt('speedSub', { latest: fmtTps(tps.latestTps), avg: fmtTps(tps.sessionTps) }),
     null,
     fmt('speedTip', { n: tps.measuredStepCount || 0, total: totals.plannerSteps || 0 }),
   );
 
-  const cacheTile = tile(
+  const cacheTile = classicTile(
     t('promptCache'), formatPercent(data.context?.cacheHitRate, 1), null,
     fmt('cacheSub', { session: formatPercent(cache.sessionHitRate ?? totals.cacheHitRate, 1) }),
     null,
@@ -1822,7 +2756,7 @@ function renderTiles(data) {
   const thinkingLine = data.insights?.thinking?.totalTokens > 0
     ? ` · ${fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) })}`
     : '';
-  const usage = tile(
+  const usage = classicTile(
     t('sessionUsage'), formatTokens(fresh), null,
     `≈ ${formatUsd(cost.estimatedCostUsd)}${saved >= 0.01 ? ` · ${fmt('savedShort', { usd: formatUsd(saved) })}` : ''}`,
     null,
@@ -1840,7 +2774,7 @@ function renderTiles(data) {
     sub.count > 0 ? fmt('subagentFoot', { n: sub.count, tokens: formatTokens(sub.freshTokens || 0) }) : '',
     comp.lastAutoTriggerTokens ? fmt('lastAutoAt', { tokens: formatTokens(comp.lastAutoTriggerTokens) }) : '',
   ].filter(Boolean).join('\n');
-  const compTile = tile(
+  const compTile = classicTile(
     t('compactions'), String(comp.count || 0), null,
     comp.count
       ? fmt('compSub', { auto: comp.autoCount || 0, manual: comp.manualCount || 0 })
@@ -1852,233 +2786,7 @@ function renderTiles(data) {
   return el('div.tiles', speed, cacheTile, usage, compTile);
 }
 
-/** Live prompt-cache TTL hook (TTL now updates dynamically inside the Prompt Cache tooltip). */
-function tickOverview() {}
-
-// ------------------------------------------------------------------ composition
-
-function renderComposition(data, ctx) {
-  const comp = data.composition;
-  if (!comp || !comp.items?.length) return null;
-  const view = ctx.state.view.overview.compView;
-  const labels = t('cat');
-  const items = comp.items
-    .filter((it) => it.tokens > 0)
-    .sort((a, b) => b.tokens - a.tokens)
-    .map((it) => ({
-      ...it,
-      color: CATEGORY_COLORS[it.key] || 'var(--muted-fg)',
-      label: labels[it.key] || it.key,
-      tip: `${labels[it.key] || it.key}: ${formatTokens(it.tokens)} (${it.percent}%)\n${t('catTip')[it.key] || ''}`,
-    }));
-
-  const toggle = el('div.seg-control.seg-sm',
-    ...['bar', 'grid'].map((v) => el(`button.seg-btn${view === v ? '.active' : ''}`, {
-      type: 'button', onclick: () => ctx.actions.setView('overview', { compView: v }),
-    }, t(v === 'bar' ? 'viewBar' : 'viewGrid'))));
-
-  const visual = view === 'grid'
-    ? waffle(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })))
-    : segBar(items.map((it) => ({ key: it.key, value: it.tokens, color: it.color, tip: it.tip })), comp.totalTokens, { height: 10 });
-
-  const max = Math.max(...items.map((it) => it.tokens), 1);
-  const list = el('div.rank-list',
-    ...items.map((it) => {
-      const row = el('div.rank-row',
-        el('i.swatch', { style: { background: it.color } }),
-        el('span.rank-name', it.label),
-        el('span.rank-bar', el('span.rank-fill', { style: { width: `${(it.tokens / max) * 100}%`, background: it.color } })),
-        el('span.rank-val.num', formatTokens(it.tokens)),
-        el('span.rank-pct.num', `${it.percent.toFixed(1)}%`),
-      );
-      attachTip(row, it.tip);
-      return row;
-    }),
-  );
-
-  const residual = renderResidual(comp, data.contextSources);
-  return card(t('composition'), {
-    right: toggle,
-    tip: `${t('estimatedTip')}\n${comp.overEstimated ? t('compOverNote') : (residual ? t('compSplitNote') : t('compNote'))}`,
-  },
-  el('div.comp-visual', visual),
-  list,
-  residual);
-}
-
-const RESIDUAL_COLORS = {
-  rules: 'var(--p3)',
-  skills: 'var(--p4)',
-  mcp: 'var(--p6)',
-  systemPrompt: 'var(--c-residual)',
-};
-
-/** Rules / skill index / MCP / system prompt split of the `systemAndTools` residual. */
-function renderResidual(comp, sources) {
-  const parts = comp.residual?.parts?.filter((p) => p.tokens > 0);
-  if (!parts?.length || !sources) return null;
-  const labels = t('res');
-  const tips = t('resTip');
-  const total = parts.reduce((a, p) => a + p.tokens, 0) || 1;
-  const tipFor = (key) => {
-    if (key === 'rules') return tips.rules.replace('{n}', String(sources.rules?.filter((r) => r.tokens > 0).length || 0));
-    if (key === 'skills') return tips.skills.replace('{n}', String(sources.skills?.count || 0));
-    if (key === 'mcp') {
-      return tips.mcp.replace('{servers}', String(sources.mcp?.servers?.length || 0))
-        .replace('{tools}', String(sources.mcp?.tools || 0))
-        .replace('{schema}', formatTokens(sources.mcp?.schemaTokens || 0));
-    }
-    return tips.systemPrompt;
-  };
-  return el('div.residual',
-    el('div.residual-bar', ...parts.map((p) => {
-      const seg = el('span.residual-seg', { style: { width: `${(p.tokens / total) * 100}%`, background: RESIDUAL_COLORS[p.key] } });
-      attachTip(seg, `${labels[p.key]}: ${formatTokens(p.tokens)}\n${tipFor(p.key)}`);
-      return seg;
-    })),
-    el('div.residual-list', ...parts.map((p) => {
-      const row = el('div.residual-row',
-        el('span.residual-branch', '↳'),
-        el('i.swatch', { style: { background: RESIDUAL_COLORS[p.key] } }),
-        el('span.residual-name', labels[p.key] || p.key),
-        el('span.rank-val.num', formatTokens(p.tokens)),
-      );
-      attachTip(row, `${labels[p.key]}: ${formatTokens(p.tokens)} (${((p.tokens / (comp.totalTokens || 1)) * 100).toFixed(1)}%)\n${tipFor(p.key)}`);
-      return row;
-    })),
-  );
-}
-
-// ------------------------------------------------------------------ this turn
-
-/** Summary of the latest user turn from the per-call rows. */
-function summarizeTurn(steps, checkpoints = []) {
-  if (!steps?.length) return null;
-  const turnIndex = steps[steps.length - 1].turnIndex;
-  const rows = steps.filter((s) => s.turnIndex === turnIndex);
-  if (!rows.length) return null;
-  const first = rows[0];
-  const last = rows[rows.length - 1];
-  const prev = [...steps].reverse().find((s) => s.turnIndex < turnIndex && s.contextTokens > 0);
-  const compacted = checkpoints.some((c) => c.stepIndex > (prev?.stepIndex ?? first.stepIndex - 1) && c.stepIndex < last.stepIndex);
-  const base = prev?.contextTokens ?? first.promptTokens ?? 0;
-  const sum = (key) => rows.reduce((a, s) => a + (s[key] || 0), 0);
-  const endMs = last.createdAtMs ? last.createdAtMs + Math.round((last.elapsedSec || 0) * 1000) : 0;
-  const output = sum('outputTokens');
-  const thinking = sum('thinkingTokens');
-  return {
-    turnIndex,
-    calls: rows.length,
-    tools: sum('toolCount'),
-    errors: sum('toolErrors'),
-    busts: rows.filter((s) => s.cacheBust).length,
-    growth: compacted ? null : (last.contextTokens || 0) - base,
-    compacted,
-    output,
-    thinking,
-    thinkingPct: output > 0 ? Math.min(100, Math.round((thinking / output) * 100)) : 0,
-    cost: sum('estimatedCostUsd'),
-    elapsedSec: first.createdAtMs && endMs > first.createdAtMs ? (endMs - first.createdAtMs) / 1000 : null,
-  };
-}
-
-function renderTurn(data) {
-  const turn = summarizeTurn(data.steps, data.checkpoints);
-  if (!turn || data.context?.justCompacted) return null;
-  const running = data.sessionTotals?.activeStepStatus && /RUNNING|PENDING|GENERATING/i.test(data.sessionTotals.activeStepStatus);
-  const stat = (label, value, cls = '') => el(`div.turn-stat${cls}`, el('span.turn-label', label), el('span.turn-value.num', value));
-  const node = el('section.card.turn-card',
-    el('div.turn-head',
-      el('span.turn-title', `${t('turnTitle')} · ${fmt('turnN', { n: turn.turnIndex })}`),
-      running ? el('span.turn-live', t('turnRunning')) : null,
-      turn.errors ? el('span.chip.chip-crit', mdIcon('error', 13), String(turn.errors)) : null,
-      turn.busts ? el('span.chip.chip-warn', mdIcon('bolt', 13), String(turn.busts)) : null),
-    el('div.turn-stats',
-      stat(t('turnCalls'), String(turn.calls)),
-      stat(t('turnTools'), String(turn.tools)),
-      stat(t('turnGrowth'), turn.compacted ? '↺' : `${turn.growth >= 0 ? '+' : ''}${formatTokens(turn.growth)}`, turn.growth > 30_000 ? '.turn-hot' : ''),
-      stat(t('turnOut'), formatTokens(turn.output)),
-      stat(t('turnTime'), turn.elapsedSec !== null ? formatDuration(turn.elapsedSec) : '--'),
-      stat(t('turnCost'), formatUsd(turn.cost)),
-    ),
-    turn.thinking > 0
-      ? el('div.turn-think', el('span.turn-think-bar', el('span', { style: { width: `${turn.thinkingPct}%` } })), el('span.muted.small', fmt('turnThinking', { pct: turn.thinkingPct })))
-      : null,
-  );
-  attachTip(node, `${fmt('turnTip', {
-    n: turn.turnIndex, calls: turn.calls, tools: turn.tools, errors: turn.errors, busts: turn.busts,
-    thinking: formatTokens(turn.thinking), pct: turn.thinkingPct,
-  })}${turn.compacted ? `\n${t('turnCompacted')}` : ''}\n${t('thinkingTip')}`);
-  return node;
-}
-
-// ------------------------------------------------------------------ context hogs
-
-const HOG_ICONS = { toolResult: 'build', user: 'person', assistant: 'spark', system: 'tune' };
-
-function renderHogs(data, ctx) {
-  const hogs = data.insights?.hogs || [];
-  if (!hogs.length) return null;
-  const kinds = t('hogKinds');
-  const max = Math.max(...hogs.map((h) => h.tokens), 1);
-  const rows = hogs.map((h) => {
-    const name = h.kind === 'toolResult' ? `${h.tool}${h.label ? ` · ${h.label}` : ''}` : kinds[h.kind] || h.kind;
-    const row = el('button.hog-row', {
-      type: 'button',
-      disabled: h.callStepIndex === null || h.callStepIndex === undefined,
-      onclick: () => (h.callStepIndex !== null && h.callStepIndex !== undefined ? ctx.actions.goToStep(h.callStepIndex) : null),
-    },
-    el('span.hog-icon', mdIcon(HOG_ICONS[h.kind] || 'tune', 14)),
-    el('span.hog-name', el('span.hog-title', name), el('span.hog-step.mono', `#${h.stepIndex ?? '-'}`)),
-    el('span.rank-bar', el('span.rank-fill', { style: { width: `${(h.tokens / max) * 100}%`, background: h.error ? 'var(--crit)' : 'var(--c-toolresult)' } })),
-    el('span.rank-val.num', formatTokens(h.tokens)),
-    el('span.rank-pct.num', `${h.percent.toFixed(1)}%`));
-    attachTip(row, fmt('hogTip', { step: h.stepIndex ?? '-', kind: kinds[h.kind] || h.kind, tokens: formatTokens(h.tokens), pct: h.percent }));
-    return row;
-  });
-  return card(t('hogsTitle'), {
-    right: el('span.muted.small', fmt('hogsSub', { n: hogs.length })),
-    tip: t('hogsHint'),
-  }, el('div.hog-list', rows));
-}
-
-// ------------------------------------------------------------------ subagents
-
-function renderSubagents(data, ctx) {
-  const members = data.subagents?.members || [];
-  if (!members.length) return null;
-  const totalCost = members.reduce((a, m) => a + (m.estimatedCostUsd || 0), 0) || 1;
-  const rows = members.map((m) => {
-    const share = ((m.estimatedCostUsd || 0) / totalCost) * 100;
-    const row = el('div.member',
-      el('div.member-main',
-        el('div.member-title',
-          el('span.member-model', shortModel(m.model)),
-          el('span.member-id.mono', m.conversationId.slice(0, 8)),
-        ),
-        el('div.member-meta',
-          `${fmt('callsCount', { n: m.stepCount || 0 })} · ${formatTokens(m.freshTokens || 0)} · ${formatUsd(m.estimatedCostUsd)} · ${formatRelative(m.updatedAtMs)}`),
-        el('div.member-bar', el('span', { style: { width: `${Math.max(2, share)}%` } })),
-      ),
-      el('div.member-actions',
-        el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.selectConversation(m.conversationId) }, t('inspect')),
-        ctx.actions.canOpenConversation()
-          ? el('button.mini-btn', { type: 'button', title: t('openConv'), onclick: () => ctx.actions.openConversation(m.conversationId) }, mdIcon('open', 13))
-          : null,
-      ),
-    );
-    attachTip(row, fmt('memberTip', { pct: share.toFixed(0), ctx: formatTokens(m.contextUsedTokens || 0), cp: m.contextPercent ?? 0 }));
-    return row;
-  });
-  const sub = data.subagents || {};
-  return card(fmt('subagentsTitle', { n: members.length }), {
-    right: el('span.muted.small', `+${formatTokens(sub.freshTokens || 0)} · ${formatUsd(sub.estimatedCostUsd)}`),
-  }, el('div.member-list', rows));
-}
-
-// ------------------------------------------------------------------ speed trend
-
-function renderTrend(data, width) {
+function renderClassicSpeed(data, width) {
   const series = data.tps?.series || [];
   const sources = t('timingSources');
   const chartBox = el('div.chart-box');
@@ -2098,6 +2806,385 @@ function renderTrend(data, width) {
   }, chartBox);
 }
 
+function renderClassicOverview(container, data, ctx) {
+  const width = ctx.width;
+  const mainColW = width >= 860 ? Math.floor((width - 12) * (1.35 / 2.35)) : width;
+  mount(container,
+    el('div.overview-grid',
+      el('div.col-main',
+        renderClassicHero(data, width, ctx),
+        renderTurn(data),
+        renderClassicTiles(data),
+        renderClassicSpeed(data, mainColW)),
+      el('div.col-side',
+        renderComposition(data, ctx),
+        renderHogs(data, ctx),
+        renderSubagents(data, ctx)),
+    ));
+}
+
+// ------------------------------------------------------------------ Paper Gauge overview (initial mockup design)
+
+function readingItem(label, value, tip) {
+  const parts = String(value).match(/^(.+?)([%万亿KMB])$/);
+  const node = el('div.reading',
+    el('span', label),
+    el('strong.num', parts ? [parts[1], el('small', parts[2])] : value));
+  if (tip) attachTip(node, tip);
+  return node;
+}
+
+function renderPaperReadings(data) {
+  const totals = data.sessionTotals || {};
+  const cost = totals.cost || {};
+  const cache = data.cache || {};
+  const fresh = (totals.uncachedInputTokens || 0) + (totals.outputTokens || 0);
+  const usageTip = [
+    t('freshUnit'), fmt('callsCount', { n: totals.plannerSteps || 0 }),
+    data.insights?.thinking?.totalTokens > 0 ? fmt('thinkingFoot', { pct: Math.round(data.insights.thinking.outputShare || 0) }) : '',
+  ].filter(Boolean).join(' · ');
+  const costTip = fmt('usageTip', {
+    out: formatTokens(totals.outputTokens || 0), cache: formatTokens(totals.cacheReadTokens || 0),
+    full: formatUsd(cost.fullCostWithoutCacheUsd), pct: cost.cacheSavedPercent || 0,
+  });
+  return el('div.readings',
+    readingItem(t('hitLabel'), formatPercent(data.context?.cacheHitRate), () => [
+      fmt('cacheSub', { session: formatPercent(cache.sessionHitRate ?? totals.cacheHitRate) }),
+      formatTtlLine(cache), t('cacheTip'),
+    ].filter(Boolean).join('\n')),
+    readingItem(t('usageLabel'), formatTokens(fresh), usageTip),
+    readingItem(t('costLabel'), formatUsd(cost.estimatedCostUsd),
+      cost.cacheSavedUsd >= 0.01 ? `${costTip}\n${fmt('savedShort', { usd: formatUsd(cost.cacheSavedUsd) })}` : costTip));
+}
+
+function renderPaperHero(data) {
+  const ctx = data.context || {};
+  const pressure = ctx.pressure || 'healthy';
+  const status = t('pressure')[pressure] || pressure;
+  const cap = ctx.totalTokens;
+  const used = ctx.usedTokens || 0;
+  const pct = cap > 0 ? used / cap * 100 : null;
+  const label = pct == null ? '—' : pct > 999 ? '999+' : pct.toFixed(pct >= 100 ? 0 : 1);
+  const forecast = capacityForecast(data);
+
+  const dial = el('div.dial',
+    capacityDial(pct ?? 0),
+    el('div.dial-center',
+      el('strong.num', label, pct == null ? null : el('small', '%')),
+      el('span.dial-cap', t('capacityLabel'))));
+
+  const details = el('div.capacity-facts',
+    el('div.fact-kicker', t(forecast ? 'untilCompact' : 'fillStatus')),
+    el('div.forecast', forecast?.unit ? [el('strong.num', forecast.text), el('span', forecast.unit)] : forecast?.text || status),
+    el('div.gauge-meta',
+      el('div.space-left', t('capacityLeft'), ' ', el('b.num', formatTokens(ctx.remainingTokens)), ' tokens'),
+      el('div.num', `${t('used')} ${formatTokens(used)} / ${cap ? formatTokens(cap) : '—'}`)));
+
+  attachTip(dial, `${status} · ${formatTokens(used)} / ${cap ? formatCapacity(cap) : '—'}`);
+  if (forecast) attachTip(details, forecastTip(data));
+  else if (ctx.justCompacted) attachTip(details, t('alertCompacted'));
+
+  return el(`section.gaugepanel.pressure-${pressure}`,
+    el('div.capacity', dial, details),
+    renderPaperReadings(data),
+    heroAlert(data, { showCompacted: false }));
+}
+
+function renderPaperFailurePill(data, ctx) {
+  const { total, current, tools } = callFailures(data.steps);
+  if (!total) return null;
+  const tipParts = [
+    tools ? fmt('toolFailureCount', { n: tools }) : null,
+    total > tools ? fmt('callFailureCount', { n: total - tools }) : null,
+    current ? fmt('turnFailed', { n: current }) : null,
+    t('failurePillTip'),
+  ].filter(Boolean);
+  const pill = el('button.failure-pill', {
+    type: 'button',
+    onclick: () => ctx.actions.showCalls('errors'),
+    'aria-label': tipParts.join(' · '),
+  },
+  strokeIcon('error', 12),
+  el('span.num', fmt('failurePillShort', { n: total })));
+  attachTip(pill, tipParts.join('\n'));
+  return pill;
+}
+
+function renderPaperTrend(data, ctx) {
+  const speed = ctx.state.view.overview.trend !== 'context';
+  const tps = data.tps || {};
+  const sources = t('timingSources');
+  const points = speed
+    ? (tps.series || []).map((s) => ({
+      value: s.tps,
+      label: `#${s.stepIndex}`,
+      tip: `#${s.stepIndex} · ${s.tps} tok/s\n${s.outputTokens} tok / ${s.elapsedSec}s · ${sources[s.timingSource] || s.timingSource}`,
+    }))
+    : (data.steps || []).slice(-24).map((s) => ({
+      value: s.contextTokens,
+      label: `#${s.stepIndex}`,
+      tip: `#${s.stepIndex} · ${formatTokens(s.contextTokens)} tokens`,
+    })).filter((p) => Number.isFinite(p.value));
+
+  const toggle = el('div.seg-control.seg-sm', ...['speed', 'context'].map((trend) => {
+    const active = (trend === 'speed') === speed;
+    return el(`button.seg-btn${active ? '.active' : ''}`, {
+      id: `trend-${trend}`, type: 'button', 'aria-pressed': String(active),
+      onclick: () => ctx.actions.setView('overview', { trend }),
+    }, t(trend === 'speed' ? 'trendSpeed' : 'trendContext'));
+  }));
+
+  const rate = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+  const turn = summarizeTurn(data.steps, data.checkpoints);
+  const subText = speed
+    ? (Number.isFinite(tps.sessionTps) ? fmt('avgSpeedInline', { avg: rate(tps.sessionTps) }) : '')
+    : (turn && turn.growth !== null ? fmt('deltaThisTurn', { delta: `${turn.growth >= 0 ? '+' : ''}${formatTokens(turn.growth)}` }) : '');
+
+  const heading = el(`h3.chart-heading${speed ? '.has-tip' : ''}`, t(speed ? 'speed' : 'contextTrend'));
+  if (speed) {
+    attachTip(heading, [
+      fmt('speedTip', { n: tps.measuredStepCount || 0, total: data.sessionTotals?.plannerSteps || 0 }),
+      t(data.hooksActive ? 'noteHooksActive' : 'noteHooksInactive'),
+    ].join('\n'));
+  }
+
+  const bigNum = speed ? rate(tps.recentTps) : formatTokens(points.at(-1)?.value);
+  const unit = speed ? 'tok/s' : 'tokens';
+  const chartHeight = ctx.width >= 580 ? 104 : 78;
+
+  return el('section.chartbox',
+    el('div.chartbox-head', heading, toggle),
+    points.length
+      ? el('div.chart-cap',
+        el('div.bigval.num', bigNum, el('small', unit)),
+        subText ? el('span.mini.num', subText) : null)
+      : null,
+    points.length
+      ? sparkChart(points, {
+        color: speed ? 'var(--dial)' : 'var(--chart-ctx)',
+        height: chartHeight,
+        endLabel: t('nowLabel'),
+      })
+      : el('div.empty.empty-sm', t(speed ? 'noSpeedData' : 'noConversation')));
+}
+
+const EXACT_TOOL_ACTIONS = {
+  read_file: 'read',
+  view_file: 'read',
+  view_file_outline: 'read',
+  view_code_item: 'read',
+  cat: 'read',
+  edit_file: 'edit',
+  replace_file_content: 'edit',
+  multi_replace_file_content: 'edit',
+  patch_file: 'edit',
+  apply_patch: 'edit',
+  write_file: 'write',
+  write_to_file: 'write',
+  create_file: 'write',
+  run_command: 'terminal',
+  bash: 'terminal',
+  shell: 'terminal',
+  execute_command: 'terminal',
+  command_status: 'terminal',
+  grep_search: 'search',
+  grep: 'search',
+  search_code: 'search',
+  find_by_name: 'search',
+  glob: 'search',
+  codebase_search: 'search',
+  list_dir: 'list',
+  list_directory: 'list',
+  ls: 'list',
+  search_web: 'web',
+  web_search: 'web',
+  fetch_url: 'web',
+  read_url_content: 'web',
+  invoke_subagent: 'subagent',
+  define_subagent: 'subagent',
+  manage_subagents: 'subagent',
+  send_message: 'message',
+  post_message: 'message',
+  read_board: 'board',
+  swarm: 'swarm',
+  swarm_wait: 'swarm',
+  manage_task: 'task',
+  schedule: 'schedule',
+  ask_question: 'ask',
+  update_focus: 'progress',
+  update_steps: 'progress',
+  run_workflow: 'workflow',
+  search_marketplace: 'marketplace',
+  call_mcp_tool: 'mcp',
+  list_resources: 'mcp',
+  read_resource: 'mcp',
+  gemini_search_docs: 'docs',
+  gemini_get_doc: 'docs',
+};
+
+function toolActionKey(name) {
+  if (!name) return 'reply';
+  const lower = String(name).toLowerCase();
+  if (EXACT_TOOL_ACTIONS[lower]) return EXACT_TOOL_ACTIONS[lower];
+  if (/^browser_|browser/.test(lower)) return 'browser';
+  if (/docs|documentation/.test(lower)) return 'docs';
+  if (/edit|replace|patch|modify/.test(lower)) return 'edit';
+  if (/write|create|save/.test(lower)) return 'write';
+  if (/read|view|open|cat/.test(lower)) return 'read';
+  if (/run|cmd|command|exec|shell|bash|terminal|test/.test(lower)) return 'terminal';
+  if (/search|grep|find|glob|query/.test(lower)) return 'search';
+  if (/list|dir|ls/.test(lower)) return 'list';
+  if (/web|fetch|url|http/.test(lower)) return 'web';
+  if (/subagent|agent/.test(lower)) return 'subagent';
+  if (/swarm/.test(lower)) return 'swarm';
+  if (/mcp/.test(lower)) return 'mcp';
+  return 'tool';
+}
+
+function formatToolAction(name) {
+  const dict = t('toolActions') || {};
+  const key = toolActionKey(name);
+  return dict[key] || name || dict.reply || 'Model reply';
+}
+
+function toolGlyphName(step) {
+  if ((step.toolErrors || 0) > 0) return 'error';
+  const key = toolActionKey(step.tools?.[0]);
+  if (key === 'reply') return 'spark';
+  if (key === 'edit' || key === 'write') return 'edit';
+  if (key === 'read' || key === 'list' || key === 'docs' || key === 'board') return 'file';
+  if (key === 'terminal' || key === 'task' || key === 'workflow') return 'terminal';
+  if (key === 'search' || key === 'web' || key === 'marketplace') return 'search';
+  return 'tool';
+}
+
+function renderPaperRecent(data, ctx) {
+  const steps = data.steps || [];
+  if (!steps.length) return null;
+  const count = ctx.width >= 580 ? 5 : 3;
+  const slice = steps.slice(-count);
+  const expanded = ctx.state.view.overview.expandedStep;
+  const privacy = ctx.state.prefs?.privacyMode === true;
+  const all = el('button.jump-link', { type: 'button', onclick: () => ctx.actions.showCalls() },
+    t('allCalls'), strokeIcon('right', 14));
+
+  const items = [...slice].reverse().map((step) => {
+    const idx = steps.indexOf(step);
+    const prev = idx > 0 ? steps[idx - 1] : null;
+    const hasErr = (step.toolErrors || 0) > 0;
+    const delta = prev && Number.isFinite(step.contextTokens) && Number.isFinite(prev.contextTokens)
+      ? step.contextTokens - prev.contextTokens
+      : null;
+    const deltaText = delta !== null
+      ? `${delta >= 0 ? '+' : '−'}${formatTokens(Math.abs(delta))}`
+      : (step.contextTokens ? formatTokens(step.contextTokens) : '—');
+    const uniqueTools = [...new Set(step.tools || [])];
+    const focusTool = (hasErr && step.failedTools?.[0]) || uniqueTools[0] || null;
+    const actionName = formatToolAction(focusTool);
+    const subParts = [];
+    if (!privacy) {
+      if (hasErr && step.failedTools?.length) {
+        subParts.push(step.toolLabel && step.failedTools.length === 1 ? step.toolLabel : step.failedTools.join(', '));
+      } else if (step.toolLabel) {
+        subParts.push(step.toolLabel);
+      } else if (focusTool) {
+        subParts.push(focusTool);
+      } else {
+        subParts.push(shortModel(step.model || data.model?.name));
+      }
+    }
+    if (uniqueTools.length > 1) subParts.push(`+${uniqueTools.length - 1}`);
+    if (hasErr) subParts.push(fmt('failedBadge', { n: step.toolErrors }));
+    const subText = subParts.join(' · ');
+    const active = expanded === step.stepIndex;
+
+    const rowBtn = el(`button.event${hasErr ? '.event-err' : ''}`, {
+      type: 'button',
+      'aria-expanded': String(active),
+      onclick: () => ctx.actions.setView('overview', { expandedStep: active ? null : step.stepIndex }),
+    },
+    el(`span.glyph${hasErr ? '.glyph-err' : ''}`, strokeIcon(toolGlyphName(step), 14)),
+    el('span.event-tool',
+      el('span.event-name', { title: focusTool ? `${actionName} (${focusTool})` : actionName }, actionName),
+      subText ? el('small.event-sub', { title: subText }, subText) : null),
+    el('span.event-delta.num', deltaText),
+    el('span.event-speed.num', formatDuration(step.elapsedSec)),
+    strokeIcon(active ? 'down' : 'right', 14, 'ic event-chev'));
+
+    if (!active) return rowBtn;
+
+    const tpsText = step.tpsEligible && Number.isFinite(step.tps) ? `${step.tps.toFixed(1)} tok/s` : null;
+    const detailHeader = [
+      fmt('recentStepDetail', { step: step.stepIndex, model: actionName }),
+      !privacy && step.toolLabel ? step.toolLabel : null,
+      focusTool && focusTool !== step.toolLabel ? focusTool : null,
+    ].filter(Boolean).join(' · ');
+    const detail = el('div.event-detail',
+      el('div.event-detail-line', detailHeader),
+      el('div.event-detail-meta.num', [
+        fmt('recentContextInline', { ctx: formatTokens(step.contextTokens ?? step.promptTokens ?? 0) }),
+        fmt('recentOutputInline', { out: formatTokens(step.outputTokens || 0) }),
+        tpsText,
+        formatUsd(step.estimatedCostUsd),
+      ].filter(Boolean).join(' · ')),
+      hasErr && step.failedTools?.length
+        ? el('div.event-detail-err', fmt('recentFailedInline', {
+          tools: step.failedTools.map((fn) => `${formatToolAction(fn)} (${fn})`).join(', '),
+        }))
+        : null,
+      el('button.event-detail-link', { type: 'button', onclick: () => ctx.actions.goToStep(step.stepIndex) },
+        t('viewInCalls'), strokeIcon('right', 13)));
+
+    return el('div.event-group', rowBtn, detail);
+  });
+
+  return el('section.recent',
+    el('div.recent-head',
+      el('div.recent-title-group',
+        el('h3', t('recentCalls')),
+        renderPaperFailurePill(data, ctx)),
+      all),
+    el('div.event-list', items));
+}
+
+function renderPaperDiagnostics(data, ctx) {
+  const open = ctx.state.view.overview.showDetails === true;
+  const turn = summarizeTurn(data.steps, data.checkpoints);
+  const comp = data.compaction || {};
+  const subCount = data.subagents?.members?.length || 0;
+  const summaryParts = [];
+  if (turn) summaryParts.push(fmt('turnN', { n: turn.turnIndex }));
+  if (comp.count > 0) summaryParts.push(`${t('compactions')} ${comp.count}`);
+  if (subCount > 0) summaryParts.push(fmt('subagentsTitle', { n: subCount }));
+
+  const toggleBtn = el('button.details-toggle', {
+    type: 'button',
+    'aria-expanded': String(open),
+    onclick: () => ctx.actions.setView('overview', { showDetails: !open }),
+  },
+  el('span.details-title', t('moreDetails')),
+  summaryParts.length ? el('span.details-summary', summaryParts.join(' · ')) : null,
+  el('span.details-action', t(open ? 'hideDetails' : 'expandDetails'), strokeIcon(open ? 'down' : 'right', 14)));
+
+  if (!open) return el('section.details-disclosure', toggleBtn);
+
+  return el('section.details-disclosure.open',
+    toggleBtn,
+    el('div.details-body',
+      el('div.overview-grid',
+        el('div.col-main', renderComposition(data, ctx), renderTurn(data), renderWindowDetails(data)),
+        el('div.col-side', renderHogs(data, ctx), renderSubagents(data, ctx)))));
+}
+
+function renderPaperOverview(container, data, ctx) {
+  mount(container,
+    el('div.blocks',
+      el('div.blocks-hero', renderPaperHero(data)),
+      renderPaperTrend(data, ctx)),
+    renderPaperRecent(data, ctx),
+    renderPaperDiagnostics(data, ctx));
+}
+
 // ------------------------------------------------------------------ entry
 
 function renderOverview(container, data, ctx) {
@@ -2109,25 +3196,22 @@ function renderOverview(container, data, ctx) {
     mount(container, emptyState());
     return;
   }
-  const width = ctx.width;
-  // `.overview-grid` switches to 1.35fr / 1fr at 860px; size the trend SVG to `.col-main`.
-  const mainColW = width >= 860 ? Math.floor((width - 12) * (1.35 / 2.35)) : width;
-  mount(container,
-    el('div.overview-grid',
-      el('div.col-main', renderHero(data, width, ctx), renderTurn(data), renderTiles(data), renderTrend(data, mainColW)),
-      el('div.col-side', renderComposition(data, ctx), renderHogs(data, ctx), renderSubagents(data, ctx)),
-    ));
+  if (ctx.state.prefs?.uiStyle === 'classic') {
+    renderClassicOverview(container, data, ctx);
+  } else {
+    renderPaperOverview(container, data, ctx);
+  }
   tickOverview(ctx.state);
 }
 
-  return { tickOverview, summarizeTurn, renderOverview };
+  return { capacityForecast, callFailures, tickOverview, summarizeTurn, formatToolAction, renderOverview };
   })();
   // --- view-calls.js
   __m["view-calls.js"] = (() => {
 // Calls tab: context growth chart, searchable / filterable per-model-call table with turn
 // separators and compaction rows, plus a per-tool ranking view.
 const { t, fmt } = __m["i18n.js"];
-const { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel } = __m["format.js"];
+const { el, formatAxisTokens, formatDuration, formatMs, formatTokens, formatUsd, mount, shortModel, toolFailureCount } = __m["format.js"];
 const { attachTip, growthChart, mdIcon } = __m["charts.js"];
 const COLUMNS = [
   { key: 'stepIndex', label: '#', cls: 'col-idx' },
@@ -2184,7 +3268,8 @@ function matchesSearch(step, query) {
   const idx = /^#?(\d+)$/.exec(q);
   if (idx) return String(step.stepIndex) === idx[1];
   if ((step.model || '').toLowerCase().includes(q)) return true;
-  return (step.tools || []).some((name) => name.toLowerCase().includes(q));
+  const match = (name) => name.toLowerCase().includes(q);
+  return Boolean(step.tools?.some(match) || step.failedTools?.some(match));
 }
 
 function cellValue(step, key) {
@@ -2198,12 +3283,22 @@ function cellValue(step, key) {
 function viewToggle(view, ctx) {
   const labels = t('callsViews');
   return el('div.seg-control.seg-sm',
-    ...['list', 'tools'].map((v) => el(`button.seg-btn${view.subView === v ? '.active' : ''}`, {
+    ...['list', 'growth', 'tools'].map((v) => el(`button.seg-btn${view.subView === v ? '.active' : ''}`, {
       type: 'button', onclick: () => ctx.actions.setView('calls', { subView: v }),
     }, labels[v])));
 }
 
 // ------------------------------------------------------------------ growth chart
+
+function failureTip(step) {
+  const count = toolFailureCount(step);
+  const other = step.toolErrors - count;
+  return [
+    count ? fmt('toolFailureCount', { n: count }) : '',
+    step.failedTools?.join(', '),
+    other ? fmt('callFailureCount', { n: other }) : '',
+  ].filter(Boolean).join('\n');
+}
 
 function renderGrowth(data, ctx) {
   const steps = (data.steps || []).filter((s) => (s.contextTokens || 0) > 0).slice(-GROWTH_POINTS);
@@ -2218,7 +3313,7 @@ function renderGrowth(data, ctx) {
     const mark = (s.toolErrors || 0) > 0 ? 'error' : s.cacheBust ? 'bust' : null;
     const extra = [
       s.cacheBust ? `\n· ${t('bust')[s.cacheBustReason] || ''}` : '',
-      s.toolErrors ? `\n· ${fmt('toolErrTip', { n: s.toolErrors })}` : '',
+      s.toolErrors ? `\n· ${failureTip(s)}` : '',
       s.tools?.length ? `\n${fmt('toolsTip', { list: s.tools.join(', ') })}` : '',
     ].join('');
     return {
@@ -2326,10 +3421,100 @@ function renderTools(data, ctx) {
 
 // ------------------------------------------------------------------ entry
 
+function renderGrowthAttribution(data, ctx) {
+  const view = ctx.state.view.calls;
+  const growthData = data.insights?.growth;
+  const turns = [...(growthData?.turns || [])].reverse();
+  const topTools = growthData?.topTools || [];
+  const cols = t('growthCol');
+  const title = el('h3.card-title.has-tip', t('growthAttrTitle'));
+  attachTip(title, t('growthAttrHint'));
+  const head = el('header.card-head', title, el('div.head-actions', el('span.badge.num', String(turns.length)), viewToggle(view, ctx)));
+  const growthCard = renderGrowthCard(data, ctx);
+
+  const maxToolTok = Math.max(...topTools.map((x) => x.tokens), 1);
+  const topToolsCard = topTools.length
+    ? el('section.card',
+      el('header.card-head', el('h3.card-title', t('growthTopTools')),
+        el('span.muted.small.num', `≈ ${formatTokens(growthData?.cycleToolTokens || 0)}`)),
+      el('div.rank-list',
+        ...topTools.slice(0, 8).map((tool) => {
+          const row = el('div.rank-row',
+            el('i.swatch', { style: { background: tool.errors ? 'var(--crit)' : 'var(--c-toolresult)' } }),
+            el('span.rank-name',
+              el('span.rank-title.mono', tool.name),
+              el('span.rank-sub', `${fmt('callsCount', { n: tool.calls })} · ≈ ${formatTokens(tool.avgTokens)}`)),
+            el('span.rank-bar', el('span.rank-fill', { style: { width: `${(tool.tokens / maxToolTok) * 100}%`, background: tool.errors ? 'var(--crit)' : 'var(--c-toolresult)' } })),
+            el('span.rank-val.num', formatTokens(tool.tokens)),
+            el('span.rank-pct.num', `${tool.sharePercent}%`),
+          );
+          attachTip(row, fmt('growthToolTip', {
+            name: tool.name,
+            tokens: formatTokens(tool.tokens),
+            share: tool.sharePercent,
+            calls: tool.calls,
+            avg: formatTokens(tool.avgTokens),
+            errors: tool.errors,
+          }));
+          return row;
+        })))
+    : null;
+
+  if (!turns.length) {
+    mount(ctx.container, growthCard, topToolsCard, el('section.card.card-flush', head, el('div.empty.empty-sm', t('growthNoTurns'))));
+    return;
+  }
+
+  const rows = turns.map((turn) => {
+    const sign = turn.deltaTokens > 0 ? '+' : '';
+    const deltaText = `${sign}${formatTokens(Math.abs(turn.deltaTokens))}`;
+    const drivers = [];
+    for (const bt of turn.topTools || []) {
+      drivers.push(el(`span.driver-chip${bt.errors ? '.driver-err' : ''}`,
+        el('span.mono', bt.name),
+        el('span.num', `+${formatTokens(bt.tokens)}`)));
+    }
+    if (!drivers.length && turn.breakdown) {
+      const catNames = t('cat');
+      if (turn.breakdown.user > 0) drivers.push(el('span.driver-chip', catNames.userMessages, el('span.num', `+${formatTokens(turn.breakdown.user)}`)));
+      if (turn.breakdown.assistant > 0) drivers.push(el('span.driver-chip', catNames.assistantText, el('span.num', `+${formatTokens(turn.breakdown.assistant)}`)));
+    }
+    return el('tr.clickable', {
+      onclick: () => ctx.actions.goToStep(turn.startStepIndex),
+    },
+    el('td.num.mono', `T${turn.turnIndex}`, turn.compacted ? el('span.chip.chip-muted', t('growthCompactedTag')) : null),
+    el(`td.num${turn.deltaTokens >= 20_000 ? '.cell-warn' : ''}`, turn.deltaTokens < 0 ? `−${formatTokens(Math.abs(turn.deltaTokens))}` : deltaText),
+    el('td.num', formatTokens(turn.endContextTokens)),
+    el('td.num.col-time', String(turn.calls)),
+    el('td.growth-drivers-cell', el('div.growth-drivers', ...drivers)),
+    );
+  });
+
+  mount(ctx.container,
+    growthCard,
+    topToolsCard,
+    el('section.card.card-flush',
+      head,
+      el('div.table-wrap', el('table.data-table.growth-table',
+        el('thead', el('tr',
+          el('th', cols.turn),
+          el('th.num', cols.delta),
+          el('th.num', cols.after),
+          el('th.num.col-time', cols.calls),
+          el('th', cols.drivers),
+        )),
+        el('tbody', rows))),
+    ));
+}
+
 function renderCalls(container, data, ctx) {
   const view = ctx.state.view.calls;
   if (!data) {
     mount(container, el('div.skeleton-stack', el('div.skeleton.sk-row'), el('div.skeleton.sk-card')));
+    return;
+  }
+  if (view.subView === 'growth') {
+    renderGrowthAttribution(data, { ...ctx, container });
     return;
   }
   if (view.subView === 'tools') {
@@ -2429,11 +3614,13 @@ function renderCalls(container, data, ctx) {
     attachTip(timeCell, sources[s.timingSource] || '');
 
     const idxCell = el('td.col-idx.mono', `#${s.stepIndex}`,
-      s.toolCount > 0 ? el(`span.tool-badge${s.toolErrors ? '.tool-badge-err' : ''}`, mdIcon(s.toolErrors ? 'error' : 'build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
-      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null);
+      s.toolErrors ? el('span.tool-badge.tool-badge-err', mdIcon('error', 12), fmt('failedBadge', { n: s.toolErrors }))
+        : s.toolCount > 0 ? el('span.tool-badge', mdIcon('build', 12), s.toolCount > 1 ? String(s.toolCount) : '') : null,
+      f.idle ? el('span.idle-badge', mdIcon('cold', 12)) : null,
+      s.failedTools?.length ? el('span.failed-tools', s.failedTools.join(', ')) : null);
     const idxTip = [
       s.tools?.length ? fmt('toolsTip', { list: s.tools.join(', ') }) : '',
-      s.toolErrors ? fmt('toolErrTip', { n: s.toolErrors }) : '',
+      s.toolErrors ? failureTip(s) : '',
       s.resultTokens ? `→ ${formatTokens(s.resultTokens)}` : '',
       s.thinkingTokens ? fmt('thinkingCell', { v: formatTokens(s.thinkingTokens) }) : '',
       f.idle ? fmt('idleTip', { gap: formatMs(gap) }) : '',
@@ -2606,7 +3793,7 @@ function renderSessions(container, conversations, ctx) {
   __m["view-usage.js"] = (() => {
 // Usage tab: range selector, KPIs, stacked daily/hourly chart (linear/log), heatmap, rankings.
 const { t, fmt, isZh } = __m["i18n.js"];
-const { displayModel, el, formatAxisTokens, formatTokens, formatUsd, mount, paletteColor, shortModel } = __m["format.js"];
+const { displayModel, el, formatAxisTokens, formatDuration, formatTokens, formatUsd, mount, paletteColor, shortModel } = __m["format.js"];
 const { attachTip, heatmap, mdIcon, stackedBars } = __m["charts.js"];
 const RANGES = [1, 7, 14, 30, 90];
 const RANKS = ['model', 'workspace', 'session', 'surface'];
@@ -2827,6 +4014,99 @@ function rankRows(range, rank, ctx) {
     }));
 }
 
+const PERF_SORTS = {
+  tps: (a, b) => (b.weightedTps ?? -1) - (a.weightedTps ?? -1),
+  p50: (a, b) => (a.medianLatencySec ?? 9999) - (b.medianLatencySec ?? 9999),
+  p95: (a, b) => (a.p95LatencySec ?? 9999) - (b.p95LatencySec ?? 9999),
+  cache: (a, b) => (b.cacheHitRate ?? -1) - (a.cacheHitRate ?? -1),
+  calls: (a, b) => (b.measuredSteps ?? 0) - (a.measuredSteps ?? 0),
+};
+
+function renderDailyBudget(budget) {
+  if (!budget?.enabled) return null;
+  const fmtVal = (v) => (budget.metric === 'freshTokens' ? formatTokens(v) : formatUsd(v));
+  const statusLabels = t('budgetStatus');
+  const clamped = Math.max(0, Math.min(100, budget.percent || 0));
+  const remText = budget.percent >= 100
+    ? fmt('budgetOver', { v: fmtVal(Math.max(0, (budget.used || 0) - (budget.limit || 0))) })
+    : fmt('budgetRemaining', { v: fmtVal(budget.remaining || 0) });
+  return el(`section.card.budget-card.budget-${budget.status || 'ok'}`,
+    el('header.card-head',
+      el('h3.card-title', mdIcon('budget', 15), t('budgetTodayTitle')),
+      el('div.head-actions',
+        el(`span.health-badge.health-${budget.status === 'exceeded' ? 'warning' : (budget.status === 'warning' ? 'attention' : 'healthy')}`,
+          statusLabels[budget.status] || budget.status),
+        el('span.num.small.muted', `${fmtVal(budget.used)} / ${fmtVal(budget.limit)} · ${remText}`))),
+    el('div.budget-track',
+      el('span.budget-fill', { style: { width: `${clamped}%` } }),
+      budget.warnPercent && budget.warnPercent < 100
+        ? el('span.budget-mark', { style: { left: `${budget.warnPercent}%` } })
+        : null),
+  );
+}
+
+function renderModelPerf(range, ctx) {
+  const perf = (range.modelPerf || []).filter((m) => m.measuredSteps > 0);
+  const title = el('h3.card-title.has-tip', t('modelPerfTitle'));
+  attachTip(title, t('modelPerfHint'));
+  if (!perf.length) {
+    return el('section.card',
+      el('header.card-head', title),
+      el('div.empty.empty-sm', t('noModelPerf')));
+  }
+  const sortKey = PERF_SORTS[ctx.state.view.usage.perfSort] ? ctx.state.view.usage.perfSort : 'tps';
+  const sorted = [...perf].sort(PERF_SORTS[sortKey]);
+  const maxTps = Math.max(...perf.map((m) => m.weightedTps || 0), 1);
+  const cols = t('perfCol');
+  const th = (key, label, num = true) => el(`th${num ? '.num' : ''}${sortKey === key ? '.sorted' : ''}`, {
+    scope: 'col',
+    tabindex: key ? 0 : null,
+    onclick: key ? () => ctx.actions.setView('usage', { perfSort: key }) : null,
+  }, label, sortKey === key ? el('span.sort-arrow', key === 'p50' || key === 'p95' ? '▲' : '▼') : null);
+
+  const rows = sorted.map((m, i) => {
+    const color = paletteColor(m.model, i);
+    const row = el('tr',
+      el('td.perf-model-cell',
+        el('span.perf-model-name', el('i.swatch', { style: { background: color } }), shortModel(m.model))),
+      el('td.num',
+        el('span.result-cell',
+          el('span.result-bar', el('span', { style: { width: `${((m.weightedTps || 0) / maxTps) * 100}%`, background: color } })),
+          m.weightedTps !== null ? m.weightedTps.toFixed(1) : '--')),
+      el('td.num', m.medianLatencySec !== null ? formatDuration(m.medianLatencySec) : '--'),
+      el('td.num.col-time', m.p95LatencySec !== null ? formatDuration(m.p95LatencySec) : '--'),
+      el('td.num', `${m.cacheHitRate}%`),
+      el('td.num.col-cost.muted', String(m.measuredSteps)),
+    );
+    attachTip(row, fmt('perfRowTip', {
+      model: displayModel(m.model),
+      tps: m.weightedTps !== null ? m.weightedTps.toFixed(1) : '--',
+      measured: m.measuredSteps,
+      total: m.totalSteps,
+      p50: m.medianLatencySec !== null ? formatDuration(m.medianLatencySec) : '--',
+      p95: m.p95LatencySec !== null ? formatDuration(m.p95LatencySec) : '--',
+      avgOut: m.avgOutputTokens !== null ? formatTokens(m.avgOutputTokens) : '--',
+      cache: m.cacheHitRate,
+    }));
+    return row;
+  });
+
+  return el('section.card.card-flush',
+    el('header.card-head', title, el('span.badge.num', String(perf.length))),
+    el('div.table-wrap',
+      el('table.data-table.perf-table',
+        el('thead', el('tr',
+          th('', cols.model, false),
+          th('tps', cols.tps),
+          th('p50', cols.p50),
+          th('p95', cols.p95),
+          th('cache', cols.cache),
+          th('calls', cols.calls),
+        )),
+        el('tbody', rows))),
+  );
+}
+
 function renderUsage(container, history, ctx) {
   const view = ctx.state.view.usage;
   const currentRange = ctx.state.historyRange;
@@ -2869,14 +4149,36 @@ function renderUsage(container, history, ctx) {
     t('usageHint'),
   ].filter(Boolean).join('\n'));
 
+  const sources = Array.isArray(history.sources) ? history.sources : [];
+  const relevantSources = sources.filter((s) => s.detected || s.enabled === false);
+  const showSourceChips = relevantSources.length > 1 || relevantSources.some((s) => !s.enabled);
+  const shortNames = t('surfaceShort');
+  const sourceChips = showSourceChips
+    ? el('div.source-chips',
+      ...relevantSources.map((s) => {
+        const name = shortNames[s.surface] || s.surface.toUpperCase();
+        const status = !s.detected
+          ? t('sourceNotFound')
+          : (s.enabled ? fmt('sourceDetected', { n: s.totalConversations }) : fmt('sourceExcluded', { n: s.excludedConversations || s.totalConversations }));
+        const btn = el(`button.filter-chip.filter-chip-sm${s.enabled ? '.active' : ''}`, {
+          type: 'button',
+          onclick: () => ctx.actions.updatePreference({ enabledSurfaces: { [s.surface]: !s.enabled } }),
+        }, name, el('span.count', String(s.totalConversations || 0)));
+        attachTip(btn, fmt('sourceChipTip', { name, status }));
+        return btn;
+      }))
+    : null;
+
   mount(container,
     rangeControl,
     el('div.usage-subbar',
       renderPager(range, ctx),
+      sourceChips,
       summaryNode),
+    renderDailyBudget(history.dailyBudget),
     kpis,
     el('div.usage-grid',
-      el('div.col-main', renderChart(range, ctx), renderHeatmap(history.heatmap, ctx)),
+      el('div.col-main', renderChart(range, ctx), renderModelPerf(range, ctx), renderHeatmap(history.heatmap, ctx)),
       el('div.col-side', rankCard),
     ),
   );
@@ -2886,10 +4188,17 @@ function renderUsage(container, history, ctx) {
   })();
   // --- view-settings.js
   __m["view-settings.js"] = (() => {
-// Settings panel: display, context window override, in-chat hints, privacy, about.
+// Settings panel: display, currency, window override, data sources, health check, alerts, budget, privacy, about.
 const { t, fmt } = __m["i18n.js"];
-const { CURRENCY_CODES, defaultRate, el, formatCapacity, mount } = __m["format.js"];
+const { CURRENCY_CODES, defaultRate, el, formatCapacity, formatRelative, mount } = __m["format.js"];
 const { attachTip, mdIcon } = __m["charts.js"];
+const SURFACES = ['desktop', 'ide', 'cli'];
+const TIER_PRESETS = [
+  ['default', [70, 85, 95]],
+  ['early', [60, 75, 90]],
+  ['late', [80, 90, 95]],
+];
+
 function segmented(options, value, onPick) {
   return el('div.seg-control',
     ...options.map(([v, label]) => el(`button.seg-btn${value === v ? '.active' : ''}`, {
@@ -2897,11 +4206,11 @@ function segmented(options, value, onPick) {
     }, label)));
 }
 
-function settingRow(label, control, hint = null) {
+function settingRow(label, control, hint = null, sub = null) {
   const labelNode = el(`div.setting-label${hint ? '.has-tip' : ''}`, label);
   if (hint) attachTip(labelNode, hint);
   return el('div.setting',
-    el('div.setting-text', labelNode),
+    el('div.setting-text', labelNode, sub ? el('div.setting-hint', sub) : null),
     el('div.setting-control', control));
 }
 
@@ -2911,6 +4220,202 @@ function toggle(on, onChange, label) {
   }, el('span.switch-knob'));
 }
 
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${Math.round(bytes)} B`;
+}
+
+function renderSourcesCard(prefs, ctx, set) {
+  const enabled = prefs.enabledSurfaces || { desktop: true, ide: true, cli: true };
+  const sourceList = ctx.state.health?.sources?.length ? ctx.state.health.sources : (ctx.state.sources || []);
+  const bySurface = Object.fromEntries(sourceList.map((s) => [s.surface, s]));
+  const names = t('surfaceNames');
+
+  const headTitle = el('h3.card-title.has-tip', t('setSources'));
+  attachTip(headTitle, t('setSourcesHint'));
+
+  return el('section.card',
+    el('header.card-head', headTitle),
+    ...SURFACES.map((surf) => {
+      const info = bySurface[surf];
+      const on = enabled[surf] !== false;
+      let statusText = t('sourceNotFound');
+      if (info?.detected) {
+        statusText = on
+          ? fmt('sourceDetected', { n: info.totalConversations ?? 0 })
+          : fmt('sourceExcluded', { n: info.excludedConversations ?? info.totalConversations ?? 0 });
+      }
+      return settingRow(
+        names[surf] || surf.toUpperCase(),
+        toggle(on, (next) => set({ enabledSurfaces: { [surf]: next } }), names[surf] || surf),
+        null,
+        statusText,
+      );
+    }),
+  );
+}
+
+function renderHealthCard(ctx) {
+  const health = ctx.state.health;
+  const statusLabels = t('healthStatus');
+  const overall = health?.overall || 'healthy';
+
+  const header = el('header.card-head',
+    el('h3.card-title', t('setHealth')),
+    el('div.head-actions',
+      health ? el(`span.health-badge.health-${overall}`,
+        mdIcon(overall === 'healthy' ? 'check' : 'warning', 13),
+        statusLabels[overall] || overall) : null,
+      el('button.mini-btn', { type: 'button', onclick: () => ctx.actions.refreshHealth() }, mdIcon('refresh', 14), t('healthRefresh')),
+    ),
+  );
+
+  if (!health) {
+    return el('section.card', header, el('div.muted.small', t('healthLoading')));
+  }
+
+  const sources = health.sources || [];
+  const included = sources.reduce((a, s) => a + (s.includedConversations || 0), 0);
+  const excluded = health.omitted?.excludedSessions || 0;
+  const unreadable = health.omitted?.unreadableTranscripts || 0;
+  const shortNames = t('surfaceShort');
+  const sourceDetail = sources
+    .map((s) => `${shortNames[s.surface] || s.surface} ${s.detected ? `${s.includedConversations}/${s.totalConversations}` : '—'}`)
+    .join(' · ');
+
+  const hooks = health.hooks || {};
+  let permsText = t('healthPermsOk');
+  if (hooks.insecurePermissionFiles > 0) {
+    permsText = fmt('healthPermsWarn', { n: hooks.insecurePermissionFiles });
+  } else if (hooks.migratedPermissionFiles > 0) {
+    permsText = fmt('healthPermsMigrated', { n: hooks.migratedPermissionFiles });
+  }
+  const hooksSummary = hooks.postInstallCoveragePercent !== null && hooks.postInstallCoveragePercent !== undefined
+    ? fmt('healthHooksPostVal', {
+      postCovered: hooks.postInstallCoveredConversations ?? 0,
+      postTotal: hooks.postInstallUserConversations ?? 0,
+      postPct: hooks.postInstallCoveragePercent,
+      covered: hooks.coveredUserConversations ?? 0,
+      total: hooks.totalUserConversations ?? 0,
+    })
+    : fmt('healthHooksVal', {
+      covered: hooks.coveredUserConversations ?? 0,
+      total: hooks.totalUserConversations ?? 0,
+      pct: hooks.coveragePercent ?? 0,
+      files: hooks.timingFiles ?? 0,
+    });
+
+  const ma = health.modelAttribution || {};
+  const explicitPct = ma.totalSteps > 0 ? Number(((ma.explicitSteps / ma.totalSteps) * 100).toFixed(1)) : 100;
+  const cache = health.cache || {};
+  const cacheStatusText = t('healthCacheStatus')[cache.status] || cache.status || '';
+
+  const row = (label, value, tip, stateClass = '') => {
+    const node = el(`div.health-row${tip ? '.has-tip' : ''}${stateClass ? `.${stateClass}` : ''}`,
+      el('span.health-label', label),
+      el('span.health-val.num', value),
+    );
+    if (tip) attachTip(node, tip);
+    return node;
+  };
+
+  const rows = el('div.health-list',
+    row(
+      t('healthRowCoverage'),
+      fmt('healthCoverageVal', { included, excluded }),
+      fmt('healthCoverageTip', { detail: sourceDetail, unreadable }),
+      unreadable > 0 ? 'health-warn' : '',
+    ),
+    row(
+      t('healthRowHooks'),
+      hooksSummary,
+      fmt('healthHooksTip', {
+        last: hooks.latestEventAtMs ? formatRelative(hooks.latestEventAtMs) : t('healthHooksNoEvents'),
+        perms: permsText,
+      }),
+      hooks.status === 'healthy' ? '' : 'health-warn',
+    ),
+    row(
+      t('healthRowModels'),
+      fmt('healthModelsVal', { explicit: explicitPct, inferred: ma.inferredPercent ?? 0, unknown: ma.unknownPercent ?? 0 }),
+      fmt('healthModelsTip', {
+        steps: ma.totalSteps ?? 0,
+        models: ma.calibrationModels ?? 0,
+        sync: ma.calibrationSynced ? t('healthSyncOn') : t('healthSyncOff'),
+      }),
+      !ma.calibrationSynced && (cache.cachedEntries || 0) > 0 ? 'health-warn' : '',
+    ),
+    row(
+      t('healthRowCache'),
+      fmt('healthCacheVal', {
+        ver: cache.version ?? 9,
+        status: cacheStatusText,
+        entries: cache.cachedEntries ?? 0,
+        ledger: cache.ledgerEntries ?? 0,
+      }),
+      fmt('healthCacheTip', { size: formatBytes(cache.sizeBytes) }),
+      cache.writeFailed || cache.status === 'corrupt' ? 'health-warn' : '',
+    ),
+  );
+
+  const issueDict = t('healthIssues');
+  const issuesNode = (health.issues || []).length
+    ? el('div.health-issues',
+      ...health.issues.map((iss) => {
+        const template = issueDict[iss.code] || iss.code;
+        const text = String(template).replace(/\{(\w+)\}/g, (_, k) => (iss.params?.[k] ?? ''));
+        return el(`div.health-issue.sev-${iss.severity || 'info'}`,
+          mdIcon(iss.severity === 'warn' ? 'warning' : 'bolt', 13),
+          el('span', text));
+      }))
+    : el('div.health-ok-note', mdIcon('check', 13), el('span', t('healthAllGood')));
+
+  return el('section.card', header, rows, issuesNode);
+}
+
+function renderBudgetCard(prefs, set) {
+  const b = prefs.dailyBudget || { enabled: false, metric: 'cost', limit: 20, warnPercent: 80 };
+  const metricLabels = t('budgetMetrics');
+  const limitInput = el('input.rate-input', {
+    id: 'budget-limit-input',
+    type: 'number',
+    min: b.metric === 'freshTokens' ? '1000' : '0.5',
+    step: b.metric === 'freshTokens' ? '100000' : '1',
+    inputmode: 'decimal',
+    value: b.limit,
+    disabled: !b.enabled,
+    onchange: (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v > 0) set({ dailyBudget: { limit: v } });
+    },
+  });
+  const warnInput = el('input.rate-input.warn-input', {
+    id: 'budget-warn-input',
+    type: 'number',
+    min: '50',
+    max: '99',
+    step: '5',
+    value: b.warnPercent ?? 80,
+    disabled: !b.enabled,
+    onchange: (e) => {
+      const v = Math.round(Number(e.target.value));
+      if (Number.isFinite(v) && v >= 50 && v <= 99) set({ dailyBudget: { warnPercent: v } });
+    },
+  });
+  return el('section.card',
+    el('header.card-head', el('h3.card-title', t('setBudget'))),
+    settingRow(t('budgetToggle'), toggle(b.enabled === true, (v) => set({ dailyBudget: { enabled: v } }), t('budgetToggle')), t('budgetHint')),
+    settingRow(t('budgetMetric'), segmented([['cost', metricLabels.cost], ['freshTokens', metricLabels.freshTokens]], b.metric, (v) => {
+      const defaultLim = v === 'freshTokens' ? 5_000_000 : 20;
+      set({ dailyBudget: { metric: v, limit: defaultLim } });
+    })),
+    settingRow(t('budgetLimit'), limitInput),
+    settingRow(t('budgetWarn'), warnInput),
+  );
+}
+
 function renderSettings(container, data, ctx) {
   const prefs = ctx.state.prefs || {};
   const set = (patch) => ctx.actions.updatePreference(patch);
@@ -2918,8 +4423,10 @@ function renderSettings(container, data, ctx) {
   const presets = data?.capacityPresets || [];
   const activePreset = model.overridden ? model.preset : 'auto';
 
+  const uiStyles = t('uiStyles');
   const display = el('section.card',
     el('header.card-head', el('h3.card-title', t('setDisplay'))),
+    settingRow(t('setUiStyle'), segmented([['paper', uiStyles.paper], ['classic', uiStyles.classic]], prefs.uiStyle === 'classic' ? 'classic' : 'paper', (v) => set({ uiStyle: v })), t('setUiStyleHint')),
     settingRow(t('setLanguage'), segmented([['zh-CN', '中文'], ['en', 'English']], prefs.locale, (v) => set({ locale: v }))),
     settingRow(t('setTheme'), segmented([['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]], prefs.theme || 'auto', (v) => set({ theme: v })), t('setThemeHint')),
     settingRow(t('setFontFamily'), segmented(Object.entries(t('fontFamilies')), prefs.fontFamily || 'auto', (v) => set({ fontFamily: v })), t('setFontFamilyHint')),
@@ -2970,14 +4477,49 @@ function renderSettings(container, data, ctx) {
     }, p.id === 'auto' ? t('autoPreset') : p.label))),
   );
 
+  const sourcesCard = renderSourcesCard(prefs, ctx, set);
+  const healthCard = renderHealthCard(ctx);
+  const budgetCard = renderBudgetCard(prefs, set);
+
+  const activeTiers = Array.isArray(prefs.alertThresholds) ? prefs.alertThresholds : [70, 85, 95];
+  const tiersStr = activeTiers.join(', ');
+  const tierPresetLabels = t('alertTierPresets');
+  const tierInput = el('input.rate-input.tier-input', {
+    id: 'alert-tiers-input',
+    type: 'text',
+    value: tiersStr,
+    disabled: prefs.inlineContextAlert === false,
+    placeholder: '70, 85, 95',
+    onchange: (e) => {
+      const parsed = String(e.target.value || '')
+        .split(/[,，\s/]+/)
+        .map((s) => Math.round(Number(s)))
+        .filter((n) => Number.isFinite(n) && n >= 30 && n <= 99);
+      if (parsed.length > 0) set({ alertThresholds: parsed });
+    },
+  });
+  const tierControls = el('div.tier-control-wrap',
+    el('div.preset-pills',
+      ...TIER_PRESETS.map(([id, vals]) => {
+        const active = vals.join(',') === activeTiers.join(',');
+        return el(`button.preset-pill${active ? '.active' : ''}`, {
+          type: 'button',
+          disabled: prefs.inlineContextAlert === false,
+          onclick: () => set({ alertThresholds: vals }),
+        }, tierPresetLabels[id] || vals.join(' / '));
+      })),
+    tierInput);
+
   const hints = el('section.card',
     el('header.card-head', el('h3.card-title', t('setHints'))),
     settingRow(t('pillToggle'), toggle(prefs.sessionStartPill !== false, (v) => set({ sessionStartPill: v }), t('pillToggle')), t('pillHint')),
     settingRow(t('alertToggle'), toggle(prefs.inlineContextAlert !== false, (v) => set({ inlineContextAlert: v }), t('alertToggle')), t('alertHint')),
+    settingRow(t('alertTiersLabel'), tierControls, t('alertTiersHint')),
   );
 
   const privacy = el('section.card',
     el('header.card-head', el('h3.card-title', t('setPrivacy'))),
+    settingRow(t('privacyModeToggle'), toggle(prefs.privacyMode === true, (v) => set({ privacyMode: v }), t('privacyModeToggle')), t('privacyModeHint')),
     settingRow(t('titlesToggle'), toggle(prefs.showConversationTitles === true, (v) => set({ showConversationTitles: v }), t('titlesToggle')), t('titlesPrivacyNote')),
     settingRow(t('ledgerToggle'), toggle(prefs.keepLedger !== false, (v) => set({ keepLedger: v }), t('ledgerToggle')), t('ledgerHint')),
   );
@@ -2997,7 +4539,7 @@ function renderSettings(container, data, ctx) {
     el('div.settings-head',
       el('button.mini-btn.mini-btn-text', { type: 'button', onclick: () => document.getElementById('btn-settings').click() }, mdIcon('back', 16), t('back')),
       el('h2.settings-title', t('settings'))),
-    el('div.settings-grid', display, numbers, windowCard, hints, privacy, about));
+    el('div.settings-grid', display, numbers, windowCard, sourcesCard, healthCard, hints, budgetCard, privacy, about));
 }
 
   return { renderSettings };
@@ -3006,7 +4548,7 @@ function renderSettings(container, data, ctx) {
   __m["main.js"] = (() => {
 // AGY Context Monitor dashboard entry (ES module). Data flow + routing; views live in /js/.
 const { applyStaticTexts, fmt, getLocale, setLocale, t, isZh } = __m["i18n.js"];
-const { $, configureNumbers, el, formatRelative, mount, AGENT_MODEL_LABEL } = __m["format.js"];
+const { $, configureNumbers, displayModel, el, formatRelative, mount, AGENT_MODEL_LABEL } = __m["format.js"];
 const { hideTip } = __m["charts.js"];
 const { renderOverview, tickOverview } = __m["view-overview.js"];
 const { renderCalls } = __m["view-calls.js"];
@@ -3029,17 +4571,20 @@ const state = {
   prefs: null,
   metrics: null,
   conversations: [],
+  sources: [],
   history: null,
   historyRange: 30,
   historyOffset: 0,
   historyLoadedAt: 0,
+  health: null,
+  healthLoadedAt: 0,
   workspaceUris: [],
   rendered: { overview: '', calls: '', sessions: '', usage: '', settings: '' },
   view: {
-    overview: { compView: 'bar' },
+    overview: { compView: 'bar', trend: 'speed', expandedStep: null, showDetails: false },
     calls: { filter: 'all', sortKey: 'stepIndex', sortDir: 'desc', limit: 120, search: '', subView: 'list', toolSort: 'calls' },
     sessions: { kind: 'user', sort: 'recent', limit: 60 },
-    usage: { rank: 'model', includeCache: false, stack: 'type' },
+    usage: { rank: 'model', includeCache: false, stack: 'type', perfSort: 'tps' },
   },
   pollTimer: null,
   tick: 0,
@@ -3063,6 +4608,19 @@ async function getJson(url) {
   try {
     const res = await apiFetch(url);
     return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postJson(url, body) {
+  try {
+    const res = await apiFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return (res.ok || res.status === 409) ? await res.json() : null;
   } catch {
     return null;
   }
@@ -3134,6 +4692,8 @@ function syncHostFonts() {
 function applyAppearance() {
   const root = document.documentElement;
   const prefs = state.prefs || {};
+  const uiStyle = prefs.uiStyle === 'classic' ? 'classic' : 'paper';
+  root.dataset.uiStyle = uiStyle;
   const theme = prefs.theme ?? 'auto';
   root.dataset.themeMode = theme;
   if (theme === 'auto') {
@@ -3147,6 +4707,14 @@ function applyAppearance() {
   root.dataset.fontFamily = prefs.fontFamily ?? 'auto';
   configureNumbers(prefs);
   root.dataset.layout = isFull ? 'full' : 'pane';
+  const privacyOn = prefs.privacyMode === true;
+  root.dataset.privacy = privacyOn ? 'on' : 'off';
+  const privBtn = $('btn-privacy');
+  if (privBtn) {
+    privBtn.classList.toggle('active', privacyOn);
+    privBtn.setAttribute('aria-pressed', String(privacyOn));
+    privBtn.title = t(privacyOn ? 'privacyModeOn' : 'privacyModeOff');
+  }
 }
 
 new MutationObserver(() => { syncHostPolarity(); syncHostFonts(); }).observe(document.documentElement, {
@@ -3163,6 +4731,7 @@ const actions = {
   selectConversation(convId, { switchTo = 'overview' } = {}) {
     state.selectedConvId = convId || AUTO_FOLLOW_VAL;
     state.userPinnedConv = state.selectedConvId !== AUTO_FOLLOW_VAL;
+    state.view.overview.expandedStep = null;
     syncConvSelect();
     if (switchTo) switchTab(switchTo);
     refreshMetrics();
@@ -3186,6 +4755,9 @@ const actions = {
       const prefs = await res.json();
       const localeChanged = prefs.locale !== getLocale();
       const titlesChanged = state.prefs && prefs.showConversationTitles !== state.prefs.showConversationTitles;
+      const privacyChanged = state.prefs && prefs.privacyMode !== state.prefs.privacyMode;
+      const budgetChanged = Boolean(patch.dailyBudget);
+      const surfacesChanged = Boolean(patch.enabledSurfaces);
       state.prefs = prefs;
       if (localeChanged) {
         setLocale(prefs.locale);
@@ -3198,11 +4770,14 @@ const actions = {
         state.historyOffset = 0;
         await refreshHistory(true);
       }
-      if ('keepLedger' in patch && state.activeTab === 'usage') await refreshHistory(true);
+      if (('keepLedger' in patch || surfacesChanged || privacyChanged || budgetChanged) && (state.activeTab === 'usage' || state.history)) {
+        await refreshHistory(true);
+      }
       syncConvSelect();
-      if (localeChanged || titlesChanged) await refreshConversations();
+      if (localeChanged || titlesChanged || surfacesChanged || privacyChanged) await refreshConversations();
       if (titlesChanged && state.activeTab === 'usage') await refreshHistory(true);
       await refreshMetrics();
+      if (state.activeTab === 'settings' || surfacesChanged) await refreshHealth(true);
       rerender(true);
     } catch {
       // Non-fatal; the next poll restores the current view.
@@ -3212,38 +4787,49 @@ const actions = {
     Object.assign(state.view[viewName], patch);
     rerender(true);
   },
+  showCalls(filter = 'all') {
+    Object.assign(state.view.calls, { subView: 'list', filter, search: '', limit: 120 });
+    switchTab('calls');
+    window.scrollTo(0, 0);
+  },
   goToStep(stepIndex) {
     Object.assign(state.view.calls, { subView: 'list', filter: 'all', search: `#${stepIndex}`, limit: 120 });
     switchTab('calls');
+    window.scrollTo(0, 0);
   },
   openHandoff() {
-    openHandoff({ state, getJson });
+    openHandoff({ state, getJson, postJson });
   },
   setHistoryOffset(offset) {
     state.historyOffset = Math.max(0, Math.min(520, Math.trunc(offset) || 0));
     refreshHistory(true);
     rerender(true);
   },
+  refreshHealth: () => refreshHealth(true),
   rerender: () => rerender(true),
 };
 
 // ------------------------------------------------------------------ conversation picker
+
+function showSessionTitles() {
+  return state.prefs?.showConversationTitles && !state.prefs?.privacyMode;
+}
 
 function conversationLabel(conv) {
   const isHost = conv.conversationId === state.hostConvId;
   const shortId = conv.conversationId.slice(0, 8);
   const when = formatRelative(conv.updatedAtMs);
   if (conv.kind === 'agent') {
-    const root = conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
+    const root = showSessionTitles() && conv.rootTitle ? `「${conv.rootTitle}」` : shortId;
     return `${t('agentPrefix')} · ${root}${when ? ` · ${when}` : ''}`;
   }
-  const title = conv.title || shortId;
+  const title = (showSessionTitles() && conv.title) || shortId;
   return `${isHost ? '• ' : ''}${title}${when ? ` · ${when}` : ''}`;
 }
 
 function autoFollowLabel() {
   const m = state.metrics;
-  const activeTitle = m?.title || m?.rootTitle;
+  const activeTitle = showSessionTitles() && (m?.title || m?.rootTitle);
   return activeTitle ? fmt('autoFollowWithTitle', { title: activeTitle }) : t('autoFollow');
 }
 
@@ -3280,15 +4866,34 @@ function syncAutoFollowOption() {
 
 function syncConvButtons() {
   const data = state.metrics;
+  const agent = data?.conversationKind === 'agent';
+  const model = data?.model;
+  const title = agent ? data.rootTitle : data?.title;
+  const showTitle = showSessionTitles();
+  const caption = (showTitle && title) || data?.conversationId?.slice(0, 8) || t('autoFollow');
+  $('conv-caption').textContent = agent ? `${t('agentPrefix')} · ${caption}` : caption;
+  $('conv-select').title = [caption, showTitle && data?.workspace ? fmt('workspaceTip', { ws: data.workspace }) : ''].filter(Boolean).join('\n');
+  const name = agent && !model?.detected ? t('agentModel') : displayModel(model?.name);
+  $('conv-model').textContent = name.replace(/\s+\((XHigh|High|Medium|Low|Minimal|Max|Thinking|Default)\)$/i, ' · $1')
+    + (model?.inferredFromRecent ? t('inferredSuffix') : '');
+  $('conv-model').title = model?.inferredFromRecent ? t('inferredTip') : name;
+  $('conv-model').parentElement.classList.toggle('hidden', !data?.conversationId);
+  const handoff = $('btn-handoff');
+  handoff.classList.toggle('hidden', state.activeTab !== 'overview' || !data?.conversationId || agent);
+  const urgent = ['elevated', 'high', 'overflow'].includes(data?.context?.pressure);
+  handoff.title = urgent ? fmt('handoffUrgent', { pct: Math.round(data.context.usedPercent) }) : t('handoffDesc');
   const followVisible = Boolean(state.hostConvId && state.selectedConvId && state.selectedConvId !== state.hostConvId);
   $('btn-follow-active').classList.toggle('hidden', !followVisible);
   const canJump = Boolean(actions.canOpenConversation() && data?.conversationId && data.conversationId !== state.hostConvId);
   $('btn-jump-conv').classList.toggle('hidden', !canJump);
   const running = data?.sessionTotals?.activeStepStatus && /RUNNING|PENDING|GENERATING/i.test(data.sessionTotals.activeStepStatus);
   const fresh = data?.updatedAtMs && Date.now() - data.updatedAtMs < 15_000;
-  const dot = $('live-dot');
-  dot.className = `live-dot${running || fresh ? ' live' : ''}`;
-  dot.title = running || fresh ? t('liveActive') : t('liveIdle');
+  const liveCls = `live-dot${running || fresh ? ' live' : ''}`;
+  const liveTitle = running || fresh ? t('liveActive') : t('liveIdle');
+  for (const dot of document.querySelectorAll('.live-dot')) {
+    dot.className = `${liveCls}${dot.classList.contains('ic-classic') ? ' ic-classic' : ''}`;
+    dot.title = liveTitle;
+  }
 }
 
 // ------------------------------------------------------------------ data refresh
@@ -3297,6 +4902,7 @@ async function refreshConversations(force = false) {
   const data = await getJson(force ? '/api/conversations?refresh=1' : '/api/conversations');
   if (!data) return;
   state.conversations = data.conversations || [];
+  if (Array.isArray(data.sources)) state.sources = data.sources;
   syncConvSelect();
   if (state.activeTab === 'sessions') rerender();
 }
@@ -3325,12 +4931,12 @@ async function refreshMetrics(force = false) {
       syncConvSelect();
     }
     if (first) {
+      syncConvSelect();
       state.historyRange = data.preferences.historyRange || 30;
       applyAppearance();
     }
   }
   if ((data.title ?? null) !== prevTitle) syncAutoFollowOption();
-  syncConvButtons();
   rerender();
 }
 
@@ -3344,6 +4950,17 @@ async function refreshHistory(force = false) {
   if (data.range && ((data.range.offset || 0) !== (state.historyOffset || 0) || data.range.days !== state.historyRange)) return;
   state.history = data;
   state.historyLoadedAt = Date.now();
+  if (Array.isArray(data.sources)) state.sources = data.sources;
+  rerender();
+}
+
+async function refreshHealth(force = false) {
+  if (!force && state.health && Date.now() - state.healthLoadedAt < 15_000) return;
+  const data = await getJson('/api/health');
+  if (!data) return;
+  state.health = data;
+  state.healthLoadedAt = Date.now();
+  if (Array.isArray(data.sources)) state.sources = data.sources;
   rerender();
 }
 
@@ -3355,19 +4972,20 @@ function viewKey(tab) {
   switch (tab) {
     case 'overview':
     case 'calls':
-      return `${common}|${m?.conversationId}|${m?.title || ''}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}`;
+      return `${common}|${m?.conversationId}|${m?.title || ''}|${m?.updatedAtMs}|${m?.sessionTotals?.plannerSteps}|${m?.context?.usedTokens}|${m?.subagents?.members?.length}|${m?.insights?.errorCount}|${m?.steps?.at(-1)?.toolErrors}|${m?.sessionTotals?.activeStepStatus}`;
     case 'sessions':
       return `${common}|${state.conversations.length}|${state.conversations.slice(0, 10).map((c) => `${c.conversationId}:${c.title || ''}:${c.updatedAtMs}`).join(',')}|${state.hostConvId}`;
     case 'usage':
       return `${common}|${state.historyLoadedAt}|${state.historyOffset}`;
     case 'settings':
-      return `${common}|${m?.model?.key}|${m?.model?.capacityTokens}`;
+      return `${common}|${m?.model?.key}|${m?.model?.capacityTokens}|${state.healthLoadedAt}`;
     default:
       return common;
   }
 }
 
 function rerender(force = false, { preserveScroll = true } = {}) {
+  syncConvButtons();
   const tab = state.activeTab;
   const panel = $(`panel-${tab}`);
   if (!panel) return;
@@ -3439,6 +5057,7 @@ function switchTab(tabId) {
   const changed = state.activeTab !== tabId;
   if (tabId !== 'settings') state.previousTab = tabId;
   state.activeTab = tabId;
+  document.documentElement.dataset.tab = tabId;
   for (const btn of document.querySelectorAll('.tab')) {
     const active = btn.dataset.tab === tabId;
     btn.classList.toggle('active', active);
@@ -3450,6 +5069,7 @@ function switchTab(tabId) {
   $('btn-settings').classList.toggle('active', tabId === 'settings');
   if (tabId === 'usage') refreshHistory();
   if (tabId === 'sessions') refreshConversations();
+  if (tabId === 'settings') refreshHealth();
   rerender(true, { preserveScroll: !changed });
 }
 
@@ -3500,12 +5120,19 @@ $('btn-follow-active').addEventListener('click', () => {
   actions.selectConversation(state.hostConvId, { switchTo: null });
 });
 $('btn-jump-conv').addEventListener('click', () => actions.openConversation(state.metrics?.conversationId));
+$('btn-privacy').addEventListener('click', () => actions.updatePreference({ privacyMode: !(state.prefs?.privacyMode === true) }));
 $('btn-settings').addEventListener('click', () => switchTab(state.activeTab === 'settings' ? state.previousTab : 'settings'));
+$('btn-handoff').addEventListener('click', () => actions.openHandoff());
 $('btn-export').addEventListener('click', () => openExport({ state, getJson, onHandoff: () => actions.openHandoff() }));
 $('btn-refresh').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   btn.classList.add('spin');
-  await Promise.all([refreshConversations(true), refreshMetrics(true), state.activeTab === 'usage' ? refreshHistory(true) : null]);
+  await Promise.all([
+    refreshConversations(true),
+    refreshMetrics(true),
+    state.activeTab === 'usage' ? refreshHistory(true) : null,
+    state.activeTab === 'settings' ? refreshHealth(true) : null,
+  ]);
   rerender(true);
   setTimeout(() => btn.classList.remove('spin'), 400);
 });
@@ -3551,6 +5178,7 @@ async function initWorkspaces() {
 // ------------------------------------------------------------------ boot
 
 try {
+  document.documentElement.dataset.tab = state.activeTab;
   applyAppearance();
   applyStaticTexts();
   if (isZh()) document.documentElement.lang = 'zh-CN';

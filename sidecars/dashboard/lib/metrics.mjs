@@ -256,29 +256,11 @@ function forecastCompaction(plannerSteps, checkpointIdxs, remainingTokens) {
 }
 
 /**
- * Compute full context window, cache hit rate, timing, cost, subagent tree, and TPS telemetry.
+ * Measure per-step latency & TPS eligibility (with MAD spike filtering) shared by single-session
+ * metrics and cross-session model performance comparison.
  */
-export function computeConversationMetrics({
-  conversationId,
-  transcript,
-  timings,
-  capacityPreset = 'auto',
-  capacityOverrides = null,
-  calibration = null,
-  subagents = null,
-  fallbackModel = null,
-  composition = null,
-  subagentMembers = null,
-}) {
-  const steps = transcript?.steps ?? [];
-  const transitions = transcript?.transitions ?? [];
-  const windows = timings?.windows ?? [];
+function measurePlannerSteps(steps, windows) {
   const claimedWindows = new Set();
-
-  const checkpoints = transcript?.checkpoints ?? [];
-  const sessionCheckpoints = checkpoints.filter((c) => c.triggerTokens > 0 || c.stepIndex >= 0);
-  const checkpointIdxs = sessionCheckpoints.map((c) => c.stepIndex);
-
   const plannerSteps = [];
   let totalUncachedInputTokens = 0;
   let totalCacheReadTokens = 0;
@@ -302,16 +284,12 @@ export function computeConversationMetrics({
     let timingSource = 'unavailable';
 
     if (step.toolCount > 0) {
-      // Keep both endpoints in consistent transcript clock resolution so integer-second rounding
-      // does not mix with ms hook start timestamps on sub-second steps.
       const lastChild = findLastToolChildStep(steps, i, step.toolCount);
       if (lastChild && step.createdAtMs > 0 && lastChild.createdAtMs > step.createdAtMs) {
         elapsedSec = (lastChild.createdAtMs - step.createdAtMs) / 1000;
         timingSource = 'transcript';
       }
     } else if (hookWin) {
-      // No-tool responses rely exclusively on PreInvocation -> Stop/PostInvocation hooks.
-      // Never subtract the subsequent USER_INPUT timestamp (that measures human idle time).
       const endMs = hookWin.stopMs ?? hookWin.postMs;
       if (endMs && endMs > hookWin.startMs) {
         elapsedSec = (endMs - hookWin.startMs) / 1000;
@@ -363,8 +341,6 @@ export function computeConversationMetrics({
     }
   }
 
-  const cacheBustCount = annotateCacheBusts(plannerSteps, checkpointIdxs);
-
   // MAD outlier filtering against >= 1.5s baseline turns.
   const baselineValues = plannerSteps
     .filter((s) => s.tpsEligible && s.elapsedSec >= BASELINE_ELAPSED_SEC)
@@ -385,6 +361,72 @@ export function computeConversationMetrics({
       }
     }
   }
+
+  return {
+    plannerSteps,
+    totalUncachedInputTokens,
+    totalCacheReadTokens,
+    totalOutputTokens,
+    latestPromptStep,
+    latestPlannerStep,
+    outlierUpperBound,
+  };
+}
+
+/**
+ * Extract compact valid-timed step performance samples for cross-session model comparison.
+ */
+export function extractMeasuredStepPerf(transcript, timings = null) {
+  const steps = transcript?.steps ?? [];
+  const windows = timings?.windows ?? [];
+  const { plannerSteps } = measurePlannerSteps(steps, windows);
+  return plannerSteps
+    .filter((s) => s.tpsEligible && s.elapsedSec !== null)
+    .map((s) => ({
+      createdAtMs: s.createdAtMs,
+      model: s.model,
+      elapsedSec: s.elapsedSec,
+      outputTokens: s.outputTokens,
+      inputTokens: s.uncachedInputTokens,
+      cacheReadTokens: s.cacheReadTokens,
+    }));
+}
+
+/**
+ * Compute full context window, cache hit rate, timing, cost, subagent tree, and TPS telemetry.
+ */
+export function computeConversationMetrics({
+  conversationId,
+  transcript,
+  timings,
+  capacityPreset = 'auto',
+  capacityOverrides = null,
+  calibration = null,
+  subagents = null,
+  fallbackModel = null,
+  composition = null,
+  subagentMembers = null,
+  alertThresholds = null,
+}) {
+  const steps = transcript?.steps ?? [];
+  const transitions = transcript?.transitions ?? [];
+  const windows = timings?.windows ?? [];
+
+  const checkpoints = transcript?.checkpoints ?? [];
+  const sessionCheckpoints = checkpoints.filter((c) => c.triggerTokens > 0 || c.stepIndex >= 0);
+  const checkpointIdxs = sessionCheckpoints.map((c) => c.stepIndex);
+
+  const {
+    plannerSteps,
+    totalUncachedInputTokens,
+    totalCacheReadTokens,
+    totalOutputTokens,
+    latestPromptStep,
+    latestPlannerStep,
+    outlierUpperBound,
+  } = measurePlannerSteps(steps, windows);
+
+  const cacheBustCount = annotateCacheBusts(plannerSteps, checkpointIdxs);
 
   const eligibleSteps = plannerSteps.filter((s) => s.tpsEligible);
   const latestEligible = eligibleSteps.length > 0 ? eligibleSteps[eligibleSteps.length - 1] : null;
@@ -508,10 +550,21 @@ export function computeConversationMetrics({
   const overCapacity = contextUsedTokens > contextTotalTokens;
   const forecast = forecastCompaction(plannerSteps, checkpointIdxs, contextRemainingTokens);
 
+  const normalizedTiers = Array.isArray(alertThresholds) && alertThresholds.length > 0
+    ? [...new Set(alertThresholds.map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x) && x >= 30 && x <= 99))].sort((a, b) => a - b)
+    : [70, 85, 95];
+  const tiers = normalizedTiers.length > 0 ? normalizedTiers : [70, 85, 95];
+  const activeAlertTier = postCheckpointEmpty
+    ? null
+    : (tiers.filter((tier) => contextPercent >= tier).at(-1) ?? null);
+  const nextAlertTier = postCheckpointEmpty
+    ? tiers[0]
+    : (tiers.find((tier) => contextPercent < tier) ?? null);
+
   let healthLevel = 'normal';
-  if (contextPercent >= 85) {
+  if (contextPercent >= (tiers[1] ?? tiers[0] ?? 85)) {
     healthLevel = 'critical';
-  } else if (contextPercent >= 70) {
+  } else if (contextPercent >= (tiers[0] ?? 70)) {
     healthLevel = 'warning';
   }
   // Display pressure bands: healthy <65% · elevated 65–79% · high >=80% · overflow >100%.
@@ -568,6 +621,9 @@ export function computeConversationMetrics({
       cacheHitRate: Number((latestCacheHitRate * 100).toFixed(2)),
       healthLevel,
       pressure,
+      alertThresholds: tiers,
+      activeAlertTier,
+      nextAlertTier,
       overCapacity,
       switchPending,
       justCompacted: postCheckpointEmpty,

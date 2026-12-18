@@ -38,7 +38,7 @@ These controls protect the dashboard's HTTP boundary and accidental cleanup. The
 
 | Feature | Behaviour |
 |---|---|
-| **Overview & Context Ring** | Pressure-graded donut gauge (`<65%` healthy · `65–79%` elevated · `≥80%` high · `>100%` overflow), 4 live KPI tiles (speed sparkline, prompt cache + live 5-min TTL countdown, session usage/cost, compactions), and speed trend chart with axes & hover tooltips. |
+| **Overview & Context Capacity** | Pressure-sensitive dial, remaining capacity and compaction forecast, cache hit rate with a live TTL tooltip, session usage, estimated cost and a speed / context chart. Failure counts link to the affected calls. |
 | **Context Composition** | Estimates current context split since the latest `CHECKPOINT` across user messages, assistant replies, current-turn thinking, tool calls, tool results, system messages, compaction summary, and residual system/tool/MCP overhead; switchable between stacked bar and 100-cell grid. |
 | **Model & Window Calibration** | Uses per-step `PLANNER_RESPONSE.model` first, falling back to `Model Selection` switches, prettified hook ids, and global selection timeline. `Auto` mode calibrates from real `CHECKPOINT` triggers and cross-session `observed-floor` ceilings when a model runs past a nominal host limit without compacting. |
 | **Calls Tab** | Sortable, filterable (`All` / `Tools` / `Cache bust` / `Slow` / `Low cache`) model-call table with sticky headers, turn separators, highlighted auto/manual compaction rows, per-step model and estimated USD cost. |
@@ -71,10 +71,12 @@ agy-context-monitor/
 │   │   ├── transcript.mjs           # Mtime/size cached JSONL parser & hook pairing
 │   │   ├── composition.mjs          # Transient context composition estimator (no text retained)
 │   │   ├── insights.mjs             # Tool ranking, hogs, thinking estimate, on-demand handoff brief
+│   │   ├── redaction.mjs            # Auto-redaction for handoff briefs (secrets, cmd args, abs paths)
+│   │   ├── health.mjs               # Local data health check (sources, hooks, model attribution, cache)
 │   │   ├── context-sources.mjs      # Rules / skill index / MCP schema token scan (names + counts only)
 │   │   ├── metrics.mjs              # Context, cache bust, cost, subagent & TPS metrics
-│   │   ├── usage-rollup.mjs         # Incremental UTC+8 range, hourly, heatmap & ranking rollup
-│   │   ├── preferences.mjs          # Persisted theme, font, scale, currency, units, ledger & hints (v6)
+│   │   ├── usage-rollup.mjs         # Incremental UTC+8 range, hourly-model, heatmap & calibration rollup
+│   │   ├── preferences.mjs          # Persisted display, alerts, budget, surfaces & privacy mode (v8)
 │   │   ├── http-security.mjs        # Token auth, Host/Origin/Fetch-Metadata & body bounds
 │   │   └── storage.mjs              # Private 0700/0600 directory marker & symlink guards
 │   └── public/                      # CSP-strict zero-dependency modular web dashboard (`js/*`)
@@ -104,6 +106,53 @@ npm start
 ```
 
 ## Changelog
+
+### 1.8.0
+
+- Added an **Interface style** switch (`uiStyle` in Settings → Display) pairing two complete, independent designs:
+  - **Gauge (`paper`, default)**: borderless Linear/macOS blue palette with amber warning & crimson critical capacity alert states, optically aligned thin-stroke topbar/tab icons, 61-tick context capacity dial with compact percentage & "上下文容量" label, clean post-compaction hero card (summary note folded into hover tooltip), gradient area sparkline (`速率` / `上下文`) with a single glowing terminal dot, localized tool-action recent calls with icon glyphs & inline expandable details, collapsible borderless diagnostics, recessed pill segmented controls, and macOS capsule switches.
+  - **Classic (`classic`)**: full original Material Design 2 layout (cards, donut ring, 4-column scorecard, outlined select bar, MD2 toggle groups & switches).
+- Preserved tool-failure visibility & attribution across parallel tool calls: compact clickable failure pill right beside **Recent calls** jumps directly to Calls filtered by errors (with full failure breakdown in its hover tooltip), and per-step failed tool names are shown cleanly without exposing raw output.
+
+### 1.7.1
+- **Handoff security & privacy hardening**:
+  - Replaced sequential redaction IDs (`r1`, `r2`) with content-addressed per-process HMAC IDs (`s_<hex>`, `c_<hex>`, `p_<hex>`) and bound `POST /api/handoff` restoration to a brief `revision` token (`409 handoff_stale` + automatic UI reload on conversation updates), preventing a shifted path ID from ever restoring an unrelated secret.
+  - Fixed an async response race in `export.js` where re-enabling full redaction returned early before bumping `requestSeq`, allowing a late in-flight restore response to overwrite the redacted preview.
+  - Expanded redaction coverage to quoted secrets/flags containing spaces (`{"password": "word tail"}`, `--password "word tail"`), numeric passwords (`password=956231`), and local paths containing spaces (Unix, Windows, and `file://` URIs).
+  - Masked path previews (`[PATH]`) and path replacements in `redaction.items` under Privacy Mode so project directory names never appear in handoff metadata.
+- **Accuracy & reliability**:
+  - Decoupled daily budget reminders from `inlineContextAlert`, added per-conversation today deltas (`today.byConv` in `calibration.json`) so hooks detect budget crossings before the dashboard refreshes, and included archived ledger entries in today's budget totals when `keepLedger` is enabled.
+  - Replaced the 120-sample latency array cap with an exact 0.01s-quantized duration histogram (`durationCounts`, `CACHE_VERSION = 10`) for unbiased P50 and P95 latency across sessions of any length.
+  - Protected prior valid usage snapshots when a transcript is transiently truncated to 0 bytes during an in-flight rewrite.
+
+### 1.7.0
+- **Security & reliability hardening (v1.6.1 fixes included)**:
+  - Fixed P0 auto-redaction gaps in `redaction.mjs`: now catches bare/prefixed/camelCase/JSON secret pairs (`password=`, `token=`, `API_KEY=`, `"password": "..."`), standard PKCS#8 `-----BEGIN PRIVATE KEY-----` blocks, `file:///...` local URIs, and URL query secret parameters (`?api_key=...`).
+  - Eliminated raw secret exposure on default `GET /api/handoff` responses (no `segments.original` returned); selective per-item restoration now runs server-side on demand via authenticated `POST /api/handoff`.
+  - Fixed Data Health Check false-healthy reporting: `calibrationSynced` and `cacheWriteFailed` now verify real disk persistence, and hook coverage separates post-install sessions from pre-install historical sessions.
+  - Distinguished 3 transcript states (`active` / `in-flight` / `unreadable` vs truly deleted) so temporarily unreadable or mid-write transcripts are never mis-archived into the deleted-session ledger.
+  - Extracted cross-session calibration + today summary into a dedicated tiny `calibration.json` (~1–3 KB) for true single-read O(1) hook execution.
+- **New v1.7.0 features**:
+  - **Smart Tiered Compaction Alerts**: customizable thresholds (`70% / 85% / 95%` default, presets or custom input) firing once per `(cycle, tier)` with predicted remaining user turns and calls.
+  - **Model Performance Comparison**: per-model weighted TPS, median latency (P50), P95 latency, cache hit rate, and measured sample counts in the Usage tab (`CACHE_VERSION = 9`, reusing `metrics.mjs` timing + MAD filtering).
+  - **Context Growth Attribution**: new `Growth` sub-view in Calls showing top context-consuming tools in the current compaction cycle and exact measured per-turn token growth (`+Δ`) attributed to individual tools and categories.
+  - **Daily Usage Budget**: configurable UTC+8 daily cost or Fresh Token budget with a live Usage progress bar and once-per-day 0-token local chat reminders at warn/exceed thresholds.
+  - **Privacy Mode**: one-click topbar & Settings toggle (`privacyMode`) enforced server-side to hide conversation titles, alias project names, strip hog/rule labels, skip host title queries, and lock handoff briefs to mandatory full redaction.
+
+### 1.6.0
+- **Accuracy & parity fixes**:
+  - Unified context capacity calibration between lifecycle hooks (`hooks/record-timing.mjs`) and the dashboard by persisting cross-session calibration (`learnedCompactionByModelKey`, `learnedFloorByModelKey`, `modelTimeline`) in `usage-cache.json` (schema v8), eliminating false 85% alerts when a model's window was calibrated across sessions.
+  - Fixed multi-model hourly cost & model attribution (`Today` view) by recording per-hour, per-model buckets (`hourlyModelBuckets`) and aligning timestamp fallbacks with daily buckets, while safely migrating sanitized v7 ledger entries on upgrade.
+  - Fixed cross-surface session discovery when Antigravity hosts inject `ANTIGRAVITY_APP_DATA_DIR` without `ANTIGRAVITY_GEMINI_ROOT`, recovering sibling `antigravity-cli` and `antigravity-ide` sessions; added independent Desktop / IDE / CLI switches (`enabledSurfaces`, preferences v7) and live data source status in Settings and Usage.
+  - Fixed `skills/context-monitor/scripts/query.mjs`: `--steps 0` now returns an empty `recentSteps` array instead of all steps; `--history` now queries the requested UTC+8 date window (`--range 1|7|14|30|90`, default 30d) matching the dashboard; added `--health`.
+- **Performance**:
+  - Eliminated 128-entry LRU `headerCache` thrashing on machines with >128 sessions (raised limits to 2048 headers / 1024 timings and reused `statSync` metadata), avoided reading all conversation headers during 2-second `/api/metrics` polling, indexed `timings/` once per rollup, and added a fingerprinted in-memory base rollup cache.
+- **Privacy, security & data health**:
+  - Auto-redacted handoff briefs (`redaction.mjs`) for keys/tokens, sensitive CLI flags, and local absolute paths by default, with per-category and per-item checkboxes in the Handoff modal to selectively restore items before copying or downloading.
+  - Stopped retaining verbatim user requests, commands, replies, and checkpoint summaries in memory during normal polling (`readConversationInsights` keeps aggregate metrics only; `readConversationHandoff` extracts on demand without caching).
+  - Auto-migrated legacy `0644` timing files under `plugin_data/agy-context-monitor/timings/` to `0600` on startup, `SessionStart`, and `install`.
+  - Disallowed redirects (`redirect: 'error'`) on CSRF-authenticated `ConversationService/ListConversations` requests.
+  - Added **Data Health Check** (`GET /api/health`, `--health`, and Settings card) reporting omitted/unreadable sessions, hook coverage & `0600` permission status, model inference ratio & calibration sync, and cache/ledger health.
 
 ### 1.5.3
 - Declutter: folded Usage KPI secondary lines (per-day average, call count, cache hit rate, cache savings) into each tile's hover tooltip, and moved the Overview auto-compaction forecast into the context percentage ring hover tooltip.

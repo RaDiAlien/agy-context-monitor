@@ -135,6 +135,11 @@ export function displayModel(name) {
   return name;
 }
 
+// An already running older sidecar may only send the combined error count.
+export function toolFailureCount(step) {
+  return step.toolFailureCount ?? (step.toolCount || step.tools?.length ? step.toolErrors || 0 : 0);
+}
+
 export function shortModel(name) {
   return displayModel(name).replace(/\s*\((?:XHigh|High|Medium|Low|Minimal|Max|Thinking|Default)\)$/i, '');
 }

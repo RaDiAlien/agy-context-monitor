@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildHandoffMarkdown, clearInsightsCache, readConversationInsights, summarizeInsightsForMetrics } from '../sidecars/dashboard/lib/insights.mjs';
+import {
+  buildHandoffMarkdown,
+  clearInsightsCache,
+  readConversationHandoff,
+  readConversationInsights,
+  summarizeInsightsForMetrics,
+} from '../sidecars/dashboard/lib/insights.mjs';
 import {
   clearContextSourcesCache, normalizeWorkspacePaths, parseFrontMatter, scanContextSources, splitResidual,
 } from '../sidecars/dashboard/lib/context-sources.mjs';
@@ -90,14 +96,22 @@ test('insights: tool ranking, errors, wall time, hogs since checkpoint, thinking
     assert.equal(JSON.stringify(summary).includes('Refactor the parser'), false, 'metrics summary carries no request text');
     assert.deepEqual(summarizeInsightsForMetrics(ins, { usedTokens: 300, justCompacted: true }).hogs, []);
 
-    const md = buildHandoffMarkdown(ins, { conversationId: CONV, model: { name: 'M' }, context: { usedTokens: 10, totalTokens: 100, usedPercent: 10 }, sessionTotals: { plannerSteps: 3 }, compaction: { count: 1 } }, { zh: false, title: 'T' });
-    assert.match(md, /^# Handoff brief · T/);
-    assert.match(md, /Refactor the parser\./);
-    assert.match(md, /不要修改公共 API。/, 'constraints are kept verbatim');
-    assert.match(md, /## User constraints/);
-    assert.match(md, /`\/repo\/src\/parser\.mjs`/);
-    assert.match(md, /Unit tests: `npm test`/);
-    assert.match(md, /SUMMARY OF EARLIER WORK/);
+    assert.equal(ins.handoff, undefined, 'cached insights retain no verbatim handoff text');
+    assert.equal(JSON.stringify(ins).includes('Refactor the parser'), false, 'cached insights carry no user text');
+
+    const handoff = readConversationHandoff(file);
+    const fakeMetrics = { conversationId: CONV, model: { name: 'M' }, context: { usedTokens: 10, totalTokens: 100, usedPercent: 10 }, sessionTotals: { plannerSteps: 3 }, compaction: { count: 1 } };
+    const mdRedacted = buildHandoffMarkdown(handoff, fakeMetrics, { zh: false, title: 'T' });
+    assert.match(mdRedacted, /^# Handoff brief · T/);
+    assert.match(mdRedacted, /Refactor the parser\./);
+    assert.match(mdRedacted, /不要修改公共 API。/, 'constraints are kept verbatim');
+    assert.match(mdRedacted, /## User constraints/);
+    assert.match(mdRedacted, /`\[PATH\]\/parser\.mjs`/, 'absolute paths are auto-redacted by default');
+    assert.match(mdRedacted, /Unit tests: `npm test`/);
+    assert.match(mdRedacted, /SUMMARY OF EARLIER WORK/);
+
+    const mdRaw = buildHandoffMarkdown(handoff, fakeMetrics, { zh: false, title: 'T', redact: false });
+    assert.match(mdRaw, /`\/repo\/src\/parser\.mjs`/, 'redact: false preserves original paths');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
